@@ -13,6 +13,7 @@
 - [Buổi 4: Docker và Docker Compose](#buổi-4-docker-và-docker-compose)
 - [Buổi 5: Baseline không có RAG](#buổi-5-baseline-không-có-rag)
 - [Buổi 6: Test, ruff và CI](#buổi-6-test-ruff-và-ci)
+- [GĐ2 · Buổi 2: Kho tài liệu và sources.csv](#gđ2--buổi-2-kho-tài-liệu-và-sourcescsv)
 - [Ước tính chi phí eval](#ước-tính-chi-phí-eval)
 - [Sự cố đã gặp](#sự-cố-đã-gặp)
 - [Việc còn dở](#việc-còn-dở)
@@ -66,6 +67,12 @@
 | 6 | Mock | Vật thế thân cho phần thật (`FakeLLM` thay cho Gemini) | Test nhanh, miễn phí, không cần key |
 | 6 | Ruff | Linter (tìm lỗi, thói quen xấu) + formatter (định dạng thống nhất) | CI chặn code sai chuẩn |
 | 6 | GitHub Actions, status check | GitHub tự chạy lệnh khi có PR; kết quả ✅/❌ có thể chặn merge | `ci.yml`, quality gate đầu tiên |
+| GĐ2·2 | Kho tài liệu (corpus) | Với RAG, chatbot chỉ biết những gì có trong kho | Mỗi tài liệu có nguồn, năm, mức bằng chứng; chọn ít mà chắc |
+| GĐ2·2 | Creative Commons | Giấy phép cho dùng lại: BY ghi công, SA cùng giấy phép, NC phi thương mại. "Đọc free" ≠ "được dùng lại" | Chỉ nhận giấy phép trong `ALLOWED_LICENSES`; muốn nới phải có ADR |
+| GĐ2·2 | PMC, JATS XML | Kho bài báo mở; XML giữ mục, đoạn, bảng và thẻ giấy phép, PDF thì ra text phẳng | Tải XML từ Europe PMC vào `docs/raw/`; Buổi 3 cắt theo mục |
+| GĐ2·2 | Data contract | Dữ liệu cũng có "hợp đồng" (cột, kiểu, giá trị hợp lệ); kiểm tra trước mọi bước, báo đủ lỗi một lần | `ingest/sources.py`; sai thì dừng trước khi tốn request |
+| GĐ2·2 | `superseded_by` | Tài liệu cũ trỏ tới tài liệu mới thay thế nó; giữ trong CSV, không nạp | Cặp `issn-protein-2007` → `issn-protein-2017` |
+| GĐ2·2 | Bộ tìm thử (smoke set) | Câu hỏi kèm tài liệu đúng, để đo khâu tìm kiếm (Hit@5, MRR) | `evals/retrieval_smoke.jsonl`, chạy ở Buổi 5–6 |
 
 ---
 
@@ -272,6 +279,66 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 
 ---
 
+## GĐ2 · Buổi 2: Kho tài liệu và sources.csv
+
+**Ngày:** 2026-12-06 · **Commit:** `5ddd99b` (PR #10, squash 3 commit `feat:` / `data:` / `eval:`)
+
+**Làm gì:**
+- Chọn **16 tài liệu** (15 nạp + 1 bị thay thế), tất cả tải toàn văn XML từ Europe PMC vào `docs/raw/`.
+- Mỗi tài liệu một dòng trong `docs/sources.csv`; tự kiểm tra giấy phép, năm, mức bằng chứng.
+- Viết bộ kiểm tra `ingest/sources.py` + 18 test; thêm test chạy trên **chính kho thật** làm cổng CI cho mọi PR `data:`.
+- Viết bộ tìm thử `evals/retrieval_smoke.jsonl` (20 câu).
+
+**Kho tài liệu:**
+
+| Mức | Số tài liệu | Tài liệu |
+|---|---|---|
+| 1 (position stand, hướng dẫn) | 5 | `issn-protein-2017`, `issn-timing-2017`, `issn-mealfreq-2011`, `issn-diets-2017`, `who-pa-2020` |
+| 2 (tổng quan, phân tích gộp) | 8 | `schoenfeld-protein-meal-2018`, `singer-rest-interval-2024`, `belli-stretch-duration-2026`, `massini-bmd-2022`, `helms-contest-prep-2014`, `haugen-freeweight-machine-2023`, `easow-sleep-strength-2025`, `kaczmarek-sleep-performance-2025` |
+| 3 (nghiên cứu đơn lẻ) | 2 | `trommelen-protein-100g-2023`, `rodriguez-ridao-bench-incline-2020` |
+| Không nạp | 1 | `issn-protein-2007` → `superseded_by: issn-protein-2017` |
+
+- Giấy phép: 12 bài CC BY 4.0, 3 bài CC BY 2.0; **15/15 khớp với thẻ giấy phép trong file XML**. Bài WHO 2020 trên BJSM là CC BY 4.0 → không cần ADR cho CC BY-NC.
+- Năm: 2011–2026. Phủ 8/8 câu baseline cần tài liệu (b01–b08); b09, b10 không cần (phải từ chối).
+- Hai tình huống khó đã có sẵn: cặp cũ–mới (`issn-protein-2007` → `2017`) và "mới hơn nhưng mức thấp hơn" (`trommelen-protein-100g-2023` mức 3 so với `issn-protein-2017` mức 1).
+- XML đều có `<body>`, 9–50 mục mỗi bài → Buổi 3 cắt theo mục được. Có **41 bảng** (`<table-wrap>`) → câu hỏi mở #5 (bảng) phải quyết ở Buổi 3.
+
+**Kết quả:**
+
+| | Giá trị |
+|---|---|
+| `python -m ingest.sources` | `OK: 15 document(s) to ingest, 1 skipped` |
+| Test | **31 passed** (13 cũ + 18 mới) trong 0,85 s; ruff sạch |
+| CI PR #10 | Xanh, đã merge |
+| Request API đã tốn | **0** (buổi này chưa gọi embedding) |
+
+**Bộ tìm thử** (20 câu): 5 cặp Việt–Anh, 3 câu không dấu/từ lóng, 2 câu quan niệm cũ, 5 câu ngoài phạm vi. Có thêm trường `id` và `group` để báo cáo theo nhóm.
+
+**Rút ra:**
+- Buổi này phần lớn là **quyết định về dữ liệu**, không phải code. Chất lượng câu trả lời sau này bị giới hạn bởi chính danh sách này.
+- Kiểm tra giấy phép **trong file tải về** (thẻ `license` trong XML), không chỉ trên trang web.
+- Validator chặn được lỗi định dạng, nhưng **không chặn được lỗi đúng định dạng mà sai sự thật** (ví dụ ghi nhầm năm 2002 thay vì 2020). Phải đối chiếu tay với trang bài khi review PR `data:`.
+
+**Còn phải xử lý** (đưa vào mục Việc còn dở):
+- Bộ tìm thử **chưa có câu nào** cho 5/15 tài liệu: `issn-timing-2017` (b05), `issn-mealfreq-2011` (b07), `singer-rest-interval-2024` (b04), `belli-stretch-duration-2026` (b08), `massini-bmd-2022` (b03).
+- Câu `r08` nằm trong nhóm "không dấu" nhưng có dấu.
+- Câu `r05` hỏi tần suất **mỗi nhóm cơ**, nhưng WHO 2020 chỉ nói "tập kháng lực ≥ 2 ngày/tuần" → kho thiếu một phân tích gộp về tần suất tập.
+- `helms-contest-prep-2014` và `kaczmarek-sleep-performance-2025` là **tổng quan tường thuật** (narrative review), đang xếp mức 2. Bảng mức trong DESIGN 2.1 chưa có dòng cho loại này → cần chốt quy tắc.
+- `belli-stretch-duration-2026`: kiểm tra bài có nói về phòng chấn thương không (b08); nếu không, dùng Behm et al. 2023 (PMC10289929).
+
+**File đã tạo:**
+
+| File | Tác dụng |
+|---|---|
+| `docs/sources.csv` | Danh mục kho: mỗi tài liệu một dòng (giấy phép, năm, mức bằng chứng, `superseded_by`). Nguồn sự thật duy nhất |
+| `docs/raw/*.xml` (15 file) | Toàn văn bài báo dạng JATS XML, giữ mục và thẻ giấy phép. Đầu vào cho Buổi 3 |
+| `ingest/__init__.py` | Biến `ingest/` thành package để chạy `python -m ingest.sources` |
+| `ingest/sources.py` | Đọc và kiểm tra `sources.csv` (model `SourceRecord`); gom mọi lỗi báo một lần; bỏ qua tài liệu bị thay thế; trả danh sách cần nạp |
+| `tests/test_sources.py` | 18 test: dữ liệu sai phải báo lỗi, và kho thật phải luôn hợp lệ (cổng CI cho PR `data:`) |
+| `evals/retrieval_smoke.jsonl` | 20 câu tìm thử kèm tài liệu đúng; đo Hit@5, MRR ở Buổi 5–6 |
+
+---
+
 ## Ước tính chi phí eval
 
 Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất tiền, nhưng **bị giới hạn số request**.
@@ -310,12 +377,18 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 - [ ] Xoá bản sao lưu `D:\WSL\backup\ubuntu.tar` khi WSL đã chạy ổn định vài hôm
 - [x] Viết mục Buổi 3, 4, 6 vào NOTES.md
 - [ ] Giai đoạn 2: prompt mới có `status` `corrected_outdated` (`answer_v1` chưa có, nên 4 câu quan niệm cũ đều ra `answered`)
-- [ ] Giai đoạn 2: xét đưa các tài liệu ứng viên ở mục Buổi 5 vào kho (kiểm tra giấy phép CC BY từng bài)
+- [x] Giai đoạn 2: xét đưa các tài liệu ứng viên ở mục Buổi 5 vào kho (GĐ2 Buổi 2, PR #10; Morton 2018 và ACSM 2009 chưa đưa vào)
 - [ ] Chốt phạm vi lập lịch tập: cách A (chỉ nguyên tắc) hay B (sinh lịch + kiểm tra bằng luật), ghi thành ADR (xem mục Mở rộng)
 - [ ] Thí nghiệm 3 câu chia lịch 3 / 4 / 5 buổi, chấm bằng bảng kiểm tự viết
 - [x] Bật bắt buộc CI xanh cho `main` (Lint and test, Docker build), điền kết quả vào Buổi 6
 - [x] Thí nghiệm cố tình làm CI đỏ, điền kết quả vào Buổi 6
 - [ ] README: badge CI và mục Development
+- [ ] GĐ2: thêm câu tìm thử cho 5 tài liệu chưa có câu nào (timing, meal frequency, rest interval, stretching, BMD); sửa nhóm của `r08`
+- [ ] GĐ2: chốt mức bằng chứng cho tổng quan tường thuật (Helms 2014, Kaczmarek 2025), ghi vào DESIGN 2.1
+- [ ] GĐ2: tìm phân tích gộp về tần suất tập mỗi nhóm cơ (cho câu `r05`, b01)
+- [ ] GĐ2: kiểm tra Belli 2026 có nói về phòng chấn thương (b08); không thì thay bằng Behm 2023
+- [ ] GĐ2 Buổi 0: README, `dependabot.yml`, `.env.example` thêm `QDRANT_URL` (trước Buổi 4)
+- [ ] Xoá nhánh cũ trên GitHub: `docs/rag-pipeline-design`, `docs/fix-diagram-label`, `data/initial-sources`
 
 ---
 
