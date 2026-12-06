@@ -23,9 +23,16 @@ class PromptConfig(BaseModel):
     version: str = "answer_v1"
 
 
+class ChunkingConfig(BaseModel):
+    max_chars: int = 2000
+    overlap_chars: int = 200
+    min_chars: int = 300
+
+
 class AppConfig(BaseModel):
     llm: LLMConfig = LLMConfig()
     prompt: PromptConfig = PromptConfig()
+    chunking: ChunkingConfig = ChunkingConfig()
 
 
 class Settings(BaseSettings):

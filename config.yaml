@@ -7,3 +7,9 @@ llm:
 
 prompt:
   version: answer_v1    # prompts/answer_v1.txt
+
+
+chunking:               # rag-pipeline.md Q2; part of config_hash
+  max_chars: 2000       # ~512 tokens; calibrate chars/token in session 4
+  overlap_chars: 200    # ~10%, only inside one section
+  min_chars: 300        # shorter sections are merged into the previous chunk
