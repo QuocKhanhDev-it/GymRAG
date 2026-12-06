@@ -1,0 +1,223 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="RAG Pipeline v2" id="ragv2">
+    <mxGraphModel dx="3134" dy="853" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="2150" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="h_off" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;" value="OFFLINE: nạp kho (ingest/build_index.py), chạy khi có tài liệu mới" vertex="1">
+          <mxGeometry height="30" width="700" as="geometry" />
+        </mxCell>
+        <mxCell id="s_off" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontStyle=2;" value="GĐ 2: chạy tay. GĐ 8: ingest.yml tự chạy khi có PR loại data:" vertex="1">
+          <mxGeometry height="24" width="700" y="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" style="text;html=1;whiteSpace=wrap;fillColor=none;align=left;verticalAlign=top;strokeColor=#9E9E9E;spacing=8;" value="&lt;b&gt;Chú thích&lt;/b&gt;&lt;br&gt;Viền cam = thêm hoặc sửa so với bản v1 của bạn&lt;br&gt;Viền xanh = sửa thêm sau khi đối chiếu DESIGN.md + 2 PDF&lt;br&gt;Viền đỏ nét đứt = nhánh lỗi / dừng&lt;br&gt;Viền xám nét đứt = tắt ở MVP hoặc giai đoạn sau&lt;br&gt;Mũi tên nét đứt = đọc cấu hình / đọc dữ liệu" vertex="1">
+          <mxGeometry height="120" width="400" x="1330" as="geometry" />
+        </mxCell>
+        <mxCell id="src" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Bản gốc (Git)&lt;/b&gt;&lt;br&gt;docs/sources.csv&lt;br&gt;docs/raw/&lt;br&gt;config.yaml" vertex="1">
+          <mxGeometry height="90" width="150" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="check" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;1. Kiểm tra sources.csv&lt;/b&gt;&lt;br&gt;có dòng cho file này? đủ cột bắt buộc?&lt;br&gt;năm hợp lệ, mức 1–4, &lt;b&gt;giấy phép&lt;/b&gt;?&lt;br&gt;superseded_by khác rỗng → bỏ qua&lt;br&gt;&lt;i&gt;(CI cũng chạy kiểm tra này từ GĐ 2)&lt;/i&gt;" vertex="1">
+          <mxGeometry height="110" width="190" x="200" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="parse" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;2. Parse &amp;amp; làm sạch&lt;/b&gt;&lt;br&gt;HTML/PDF → text, giữ tên mục (section)&lt;br&gt;chuẩn hoá NFC, bỏ menu, footer, phần tham khảo dài, đoạn trùng" vertex="1">
+          <mxGeometry height="110" width="190" x="430" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="chunk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;3. Chia đoạn&lt;/b&gt;&lt;br&gt;tham số đọc từ config.yaml&lt;br&gt;(chi tiết: Q2)" vertex="1">
+          <mxGeometry height="90" width="170" x="660" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="embed" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4a. Embedding (API Gemini)&lt;/b&gt;&lt;br&gt;qua app/embeddings.py&lt;br&gt;chỉ gửi &lt;b&gt;text&lt;/b&gt; của đoạn,&lt;br&gt;không gửi metadata" vertex="1">
+          <mxGeometry height="100" width="180" x="880" y="155" as="geometry" />
+        </mxCell>
+        <mxCell id="cache" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Cache embedding&lt;/b&gt;&lt;br&gt;SQLite .cache/embeddings.sqlite&lt;br&gt;dùng chung cho offline và online&lt;br&gt;(khoá: Q4 + ADR)" vertex="1">
+          <mxGeometry height="110" width="180" x="880" y="10" as="geometry" />
+        </mxCell>
+        <mxCell id="payload" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4b. Ghép payload&lt;/b&gt;&lt;br&gt;từ sources.csv: doc_id, title, url, language, published_year, evidence_level&lt;br&gt;từ bước 2: section&lt;br&gt;từ bước 3: chunk_index, text" vertex="1">
+          <mxGeometry height="120" width="180" x="880" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="upsert" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;5. Ghi vào collection MỚI&lt;/b&gt;&lt;br&gt;gym_&amp;lt;config_hash&amp;gt;&lt;br&gt;(vector + payload)&lt;br&gt;không đụng bản đang phục vụ" vertex="1">
+          <mxGeometry height="90" width="190" x="1110" y="160" as="geometry" />
+        </mxCell>
+        <mxCell id="verify" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;6. Kiểm tra sau khi nạp&lt;/b&gt;&lt;br&gt;số điểm = số đoạn? đúng số chiều? payload có năm?&lt;br&gt;&lt;b&gt;GĐ 2:&lt;/b&gt; vài câu tìm thử (Q8)&lt;br&gt;&lt;b&gt;Từ GĐ 3:&lt;/b&gt; chạy bộ eval" vertex="1">
+          <mxGeometry height="110" width="190" x="1110" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="ok" parent="1" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="Đạt?" vertex="1">
+          <mxGeometry height="90" width="150" x="1130" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="alias" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;7. Chuyển alias&lt;/b&gt;&lt;br&gt;gym_current → collection mới&lt;br&gt;giữ bản cũ để quay lại (rollback)" vertex="1">
+          <mxGeometry height="80" width="190" x="1350" y="445" as="geometry" />
+        </mxCell>
+        <mxCell id="fail1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#E53935;dashed=1;" value="Thiếu / sai → &lt;b&gt;DỪNG&lt;/b&gt;, báo lỗi&lt;br&gt;(chưa tốn request embedding nào)" vertex="1">
+          <mxGeometry height="70" width="180" x="205" y="300" as="geometry" />
+        </mxCell>
+        <mxCell id="fail2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#E53935;dashed=1;" value="Không đạt → giữ alias cũ,&lt;br&gt;báo lỗi để xem lại" vertex="1">
+          <mxGeometry height="70" width="180" x="880" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="src" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="check" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="check" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="parse" value="hợp lệ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="check" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E53935;fontColor=#E53935;" target="fail1" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="parse" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="chunk" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="chunk" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="embed" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="chunk" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.8;exitY=1;entryX=0;entryY=0.5;" target="payload" value="">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="796" y="360" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="embed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=classic;" target="cache" value="tra trước; trúng → 0 request">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="embed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="upsert" value="vector">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="payload" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.8;" target="upsert" value="payload">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1085" y="360" />
+              <mxPoint x="1085" y="230" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="upsert" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="verify" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="verify" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="ok" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="alias" value="có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="1" source="ok" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E53935;fontColor=#E53935;" target="fail2" value="không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="config" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;config.yaml (dùng chung cho cả hai nửa)&lt;/b&gt;&lt;br&gt;model embedding + số chiều, chunk size, overlap,&lt;br&gt;top-k, ngưỡng, phiên bản prompt" vertex="1">
+          <mxGeometry height="80" width="290" x="600" y="620" as="geometry" />
+        </mxCell>
+        <mxCell id="qdrant" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Qdrant&lt;/b&gt;&lt;br&gt;gym_&amp;lt;hash&amp;gt; (có thể nhiều bản)&lt;br&gt;alias &lt;b&gt;gym_current&lt;/b&gt; → bản đang dùng&lt;br&gt;&lt;i&gt;/ready: Qdrant chạy + alias tồn tại&lt;/i&gt;" vertex="1">
+          <mxGeometry height="130" width="260" x="1200" y="600" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" edge="1" parent="1" source="config" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;exitX=0.2;exitY=0;entryX=0.3;entryY=1;" target="chunk" value="đọc tham số">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="658" y="450" />
+              <mxPoint x="711" y="450" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="q1" edge="1" parent="1" source="upsert" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" target="qdrant" value="ghi">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1620" y="205" />
+              <mxPoint x="1620" y="665" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="q2" edge="1" parent="1" source="alias" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;exitX=0.5;exitY=1;entryX=0.75;entryY=0;" target="qdrant" value="trỏ alias">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="sep" edge="1" parent="1" style="endArrow=none;dashed=1;html=1;rounded=0;strokeWidth=2;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint y="780" as="sourcePoint" />
+            <mxPoint x="1740" y="780" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="h_on" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;" value="ONLINE: POST /ask, chạy cho mỗi câu hỏi" vertex="1">
+          <mxGeometry height="30" width="600" y="790" as="geometry" />
+        </mxCell>
+        <mxCell id="s_on" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontStyle=2;" value="Sơ đồ cho GĐ 2. Thêm sau: Gradio + Cloudflare Tunnel + rate limit theo IP (GĐ 5), trace Langfuse/Phoenix (GĐ 6)" vertex="1">
+          <mxGeometry height="24" width="1000" y="818" as="geometry" />
+        </mxCell>
+        <mxCell id="ask" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;1. Kiểm tra đầu vào&lt;/b&gt;&lt;br&gt;rỗng, độ dài&lt;br&gt;phạm vi? (cách làm: câu hỏi mở)" vertex="1">
+          <mxGeometry height="100" width="160" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="qemb" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;2. Embed câu hỏi&lt;/b&gt;&lt;br&gt;qua app/embeddings.py (có cache)&lt;br&gt;&lt;b&gt;cùng&lt;/b&gt; model + số chiều với index" vertex="1">
+          <mxGeometry height="100" width="180" x="200" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="search" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;3. Tìm top-k&lt;/b&gt;&lt;br&gt;qua alias gym_current&lt;br&gt;cosine, k trong config" vertex="1">
+          <mxGeometry height="100" width="170" x="420" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="thr" parent="1" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="Điểm cao nhất&lt;br&gt;≥ ngưỡng? (Q6)" vertex="1">
+          <mxGeometry height="100" width="160" x="630" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="ctx" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4. Sắp xếp ngữ cảnh, ghép prompt&lt;/b&gt;&lt;br&gt;mỗi đoạn kèm [doc_id, năm, mức bằng chứng]&lt;br&gt;prompts/answer_vN.txt" vertex="1">
+          <mxGeometry height="100" width="200" x="830" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;5. Gọi LLM qua app/llm.py&lt;/b&gt;&lt;br&gt;Gemini, temperature 0&lt;br&gt;timeout 30 s; 429/5xx: retry tối đa 3 lần&lt;br&gt;→ JSON: answer, citations, status" vertex="1">
+          <mxGeometry height="100" width="200" x="1070" y="860" as="geometry" />
+        </mxCell>
+        <mxCell id="valid" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;6. Kiểm tra đầu ra&lt;/b&gt;&lt;br&gt;JSON hợp lệ? có nguồn? nguồn có năm?&lt;br&gt;doc_id nằm trong các đoạn đã lấy?&lt;br&gt;code gắn title/url/năm từ payload + disclaimer" vertex="1">
+          <mxGeometry height="120" width="210" x="1310" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="out" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;7. Trả về JSON&lt;/b&gt;&lt;br&gt;answer, citations, status, disclaimer, meta (prompt_version, config_hash, index thật)&lt;br&gt;&lt;i&gt;log chỉ ghi meta, không ghi câu hỏi&lt;/i&gt;" vertex="1">
+          <mxGeometry height="120" width="180" x="1560" y="850" as="geometry" />
+        </mxCell>
+        <mxCell id="noans" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#E53935;dashed=1;" value="Không → &lt;b&gt;status: no_answer&lt;/b&gt;&lt;br&gt;KHÔNG gọi LLM để đoán&lt;br&gt;&lt;i&gt;no_answer hay out_of_scope? (câu hỏi mở)&lt;/i&gt;" vertex="1">
+          <mxGeometry height="80" width="190" x="615" y="1010" as="geometry" />
+        </mxCell>
+        <mxCell id="rerank" parent="1" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;strokeColor=#9E9E9E;fontColor=#9E9E9E;" value="Xếp hạng lại (rerank)&lt;br&gt;tắt ở MVP, thử ở giai đoạn 7" vertex="1">
+          <mxGeometry height="60" width="200" x="830" y="1010" as="geometry" />
+        </mxCell>
+        <mxCell id="retry" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#E53935;dashed=1;" value="Rỗng / JSON lỗi → ghi log,&lt;br&gt;thử lại 1 lần, rồi báo lỗi lịch sự&lt;br&gt;(&quot;Hệ thống đang bận…&quot;)" vertex="1">
+          <mxGeometry height="80" width="210" x="1310" y="1010" as="geometry" />
+        </mxCell>
+        <mxCell id="o1" edge="1" parent="1" source="ask" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="qemb" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o2" edge="1" parent="1" source="qemb" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="search" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o3" edge="1" parent="1" source="search" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="thr" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o4" edge="1" parent="1" source="thr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="ctx" value="có">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o5" edge="1" parent="1" source="thr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E53935;fontColor=#E53935;" target="noans" value="không">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o6" edge="1" parent="1" source="ctx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="llm" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o7" edge="1" parent="1" source="llm" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="valid" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o8" edge="1" parent="1" source="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="out" value="hợp lệ">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="o9" edge="1" parent="1" source="valid" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#E53935;fontColor=#E53935;" target="retry" value="">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" edge="1" parent="1" source="config" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" target="qemb" value="model + số chiều">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="745" y="745" />
+              <mxPoint x="290" y="745" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="r1" edge="1" parent="1" source="qdrant" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" target="search" value="đọc qua alias">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1180" y="665" />
+              <mxPoint x="1180" y="760" />
+              <mxPoint x="505" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="notes" parent="1" style="text;html=1;whiteSpace=wrap;fillColor=none;align=left;verticalAlign=top;strokeColor=#9E9E9E;spacing=12;fontSize=13;" value="&lt;b style=&#39;font-size:15px&#39;&gt;GHI CHÚ 1: lỗi trong bản v1 của bạn và cách đã sửa (viền cam)&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;1. Thiếu bước kiểm tra sources.csv.&lt;/b&gt; Hậu quả: một file trong docs/raw/ quên khai báo vẫn được nạp; chatbot trích dẫn [doc_id, ?] vì không có năm; tài liệu đã bị thay thế vẫn vào kho. &lt;i&gt;Sửa:&lt;/i&gt; bước 1 đặt ở &lt;b&gt;đầu&lt;/b&gt; pipeline, trước mọi bước tốn quota (fail-fast). Sai thì dừng; superseded thì bỏ qua.&lt;br&gt;&lt;br&gt;&lt;b&gt;2. Ô &quot;Ingest data&quot; mơ hồ.&lt;/b&gt; &quot;Ingest&quot; là tên của cả pipeline, không phải một bước. &lt;i&gt;Sửa:&lt;/i&gt; thay bằng ô &quot;Bản gốc (Git)&quot; ghi rõ đầu vào: sources.csv, docs/raw/, config.yaml.&lt;br&gt;&lt;br&gt;&lt;b&gt;3. Metadata trỏ vào model embedding.&lt;/b&gt; Model chỉ nhận &lt;b&gt;text&lt;/b&gt; của đoạn; metadata không biến thành vector mà đi vào &lt;b&gt;payload&lt;/b&gt; cạnh vector. Metadata đến từ 3 nơi: sources.csv, bước parse (section), bước chia đoạn (chunk_index). &lt;i&gt;Sửa:&lt;/i&gt; tách thành 4a (embed text) và 4b (ghép payload); hai nhánh gặp nhau ở bước ghi.&lt;br&gt;&lt;br&gt;&lt;b&gt;4. &quot;Design collection, payload&quot; là việc thiết kế trên giấy&lt;/b&gt; (thuộc Q3), không phải một bước chạy. &lt;i&gt;Sửa:&lt;/i&gt; bước 5 ghi vào collection &lt;b&gt;mới&lt;/b&gt; gym_&amp;lt;config_hash&amp;gt;; tên tính từ cấu hình nên chạy lại cùng cấu hình ra cùng tên.&lt;br&gt;&lt;br&gt;&lt;b&gt;5. Sơ đồ dừng ở &quot;Store&quot;.&lt;/b&gt; Hậu quả: ghi thẳng vào kho đang phục vụ, người hỏi đúng lúc nạp nhận kết quả từ kho dở dang; kho mới tệ hơn kho cũ cũng không ai chặn. &lt;i&gt;Sửa:&lt;/i&gt; bước 6 kiểm tra, bước 7 chỉ chuyển alias khi đạt; không đạt thì giữ alias cũ.&lt;br&gt;&lt;br&gt;&lt;b&gt;6. Thiếu cache embedding.&lt;/b&gt; &lt;i&gt;Sửa:&lt;/i&gt; cache SQLite cạnh bước 4a; trúng cache thì không gọi API. Chi tiết khoá để ở Q4 và ADR.&lt;br&gt;&lt;br&gt;&lt;b&gt;7. Hai nửa offline và online không nối với nhau.&lt;/b&gt; Hậu quả: câu hỏi embed bằng model khác nhưng &lt;b&gt;cùng số chiều&lt;/b&gt; → Qdrant không báo lỗi, chỉ trả kết quả vô nghĩa và không ai phát hiện. &lt;i&gt;Sửa:&lt;/i&gt; config.yaml dùng chung cho cả hai nửa; Qdrant ở giữa; online chỉ đọc qua alias gym_current, không đọc tên collection.&lt;br&gt;&lt;br&gt;&lt;b&gt;8. Không có nhánh no_answer.&lt;/b&gt; Top-k &lt;b&gt;luôn&lt;/b&gt; trả về k đoạn, kể cả với câu &quot;giá vàng hôm nay&quot;. &lt;i&gt;Sửa:&lt;/i&gt; thêm ô quyết định ngưỡng; dưới ngưỡng trả no_answer và không gọi LLM (DESIGN.md 4.3 dòng 12).&lt;br&gt;&lt;br&gt;&lt;b&gt;9. &quot;Filter / rerank&quot; gộp hai thứ khác nhau.&lt;/b&gt; &lt;i&gt;Sửa:&lt;/i&gt; &quot;lọc&quot; chính là ô ngưỡng; rerank tách thành ô xám, tắt ở MVP (DESIGN.md 7.2).&lt;br&gt;&lt;br&gt;&lt;b&gt;10. Thiếu bước dựng ngữ cảnh và bước kiểm tra đầu ra.&lt;/b&gt; &lt;i&gt;Sửa:&lt;/i&gt; bước 4 đưa năm + mức bằng chứng vào ngữ cảnh (DESIGN.md 4.3 dòng 11); bước 6 kiểm tra đầu ra (DESIGN.md 4.1, 7.1 ý 8).&lt;br&gt;&lt;br&gt;&lt;b&gt;11. Lỗi nhỏ:&lt;/b&gt; &quot;usser&quot; → &quot;user&quot;; nhãn trộn Anh–Việt → thống nhất tiếng Việt như DESIGN.md.&lt;br&gt;&lt;br&gt;&lt;b style=&#39;font-size:15px&#39;&gt;GHI CHÚ 2: tự kiểm tra lại bản sửa của mình (viền xanh)&lt;/b&gt;&lt;br&gt;Đối chiếu với DESIGN.md mục 2.2, 4.1–4.4, 9; Lộ trình v2 (GĐ 2, GĐ 8); Quy trình 10 bước (Bước 3, 6, 7). Bản sửa đầu tiên của mình thiếu hoặc lệch 8 chỗ:&lt;br&gt;&lt;b&gt;A.&lt;/b&gt; Bước 1 thiếu kiểm tra &lt;b&gt;giấy phép&lt;/b&gt; (DESIGN 4.1) và chưa ghi rằng CI cũng kiểm tra sources.csv (Lộ trình GĐ 2).&lt;br&gt;&lt;b&gt;B.&lt;/b&gt; Bước 6 offline ghi &quot;eval&quot; như thể đã có sẵn. Thực tế bộ eval chỉ có từ GĐ 3; ở GĐ 2 chỉ kiểm tra số lượng + vài câu tìm thử (Q8). ingest.yml tự động hoá ở GĐ 8.&lt;br&gt;&lt;b&gt;C.&lt;/b&gt; Online bước 1 thiếu kiểm tra &lt;b&gt;phạm vi&lt;/b&gt; (DESIGN 4.1).&lt;br&gt;&lt;b&gt;D.&lt;/b&gt; Embed câu hỏi cũng đi qua app/embeddings.py &lt;b&gt;có cache&lt;/b&gt; (DESIGN 4.1, 4.2, 13).&lt;br&gt;&lt;b&gt;E.&lt;/b&gt; Gọi LLM qua app/llm.py với timeout 30 s và retry tối đa 3 lần cho 429/5xx (DESIGN 4.4). Đây là retry khác với &quot;thử lại 1 lần&quot; khi JSON lỗi; bản đầu gộp hai loại làm một.&lt;br&gt;&lt;b&gt;F.&lt;/b&gt; Kiểm tra đầu ra thiếu &quot;nguồn có năm?&quot; và lời nhắc an toàn; title/url/năm trong citations do &lt;b&gt;code&lt;/b&gt; gắn từ payload, không để LLM tự viết (DESIGN 4.1, 4.2).&lt;br&gt;&lt;b&gt;G.&lt;/b&gt; Đầu ra phải đúng hợp đồng API: answer, citations, status, disclaimer, meta (DESIGN 4.2). meta.index là tên collection thật mà alias đang trỏ tới, để truy ngược được. Log chỉ ghi meta, không ghi nội dung câu hỏi (Quy trình, Bước 7).&lt;br&gt;&lt;b&gt;H.&lt;/b&gt; Thiếu chú thích giai đoạn: Gradio, Cloudflare, rate limit là GĐ 5; trace là GĐ 6; /ready kiểm tra alias tồn tại.&lt;br&gt;&lt;br&gt;&lt;b style=&#39;font-size:15px&#39;&gt;Chỗ DESIGN.md và PDF còn hở (đưa vào mục &quot;Câu hỏi còn mở&quot;, bạn tự chốt)&lt;/b&gt;&lt;br&gt;&lt;b&gt;(1)&lt;/b&gt; Tên collection = hash(model, chunk size, overlap, sources.csv). Nếu nội dung một file trong docs/raw/ hoặc code parse/làm sạch thay đổi mà sources.csv và config không đổi, thì tên collection có đổi không? Chuyện gì xảy ra khi ghi vào collection trùng tên?&lt;br&gt;&lt;b&gt;(2)&lt;/b&gt; Hash có nên tính cả những phần config không liên quan đến nạp kho (prompt, top-k, ngưỡng) không?&lt;br&gt;&lt;b&gt;(3)&lt;/b&gt; Khoá cache theo DESIGN/PDF là hash(text) + tên model. Khi làm Q4, hãy xem lại kết quả thực hành về tham số &lt;code&gt;dimensions&lt;/code&gt;.&lt;br&gt;&lt;b&gt;(4)&lt;/b&gt; Dưới ngưỡng thì trả no_answer, nhưng &quot;giá vàng hôm nay&quot; đúng ra là out_of_scope. Phân biệt hai trạng thái này ở bước nào? (Q6)&lt;br&gt;&lt;b&gt;(5)&lt;/b&gt; Lần nạp đầu tiên chưa có alias: /ask nên trả gì?&lt;br&gt;&lt;br&gt;&lt;b&gt;Sơ đồ cố ý chưa trả lời (bạn tự chốt ở các câu sau):&lt;/b&gt; Q2 tham số chia đoạn · Q4 khoá cache · Q5 câu hỏi tiếng Việt với tài liệu tiếng Anh · Q6 giá trị ngưỡng và lưu ở đâu · Q7 API lỗi giữa chừng · Q8 cách đo bước tìm kiếm." vertex="1">
+          <mxGeometry height="980" width="1740" y="1130" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
