@@ -418,6 +418,7 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 | 2026-11-16 | WSL ngừng phản hồi (`Wsl/Service/WSAETIMEDOUT`) | Windows lại gần hết bộ nhớ cam kết (28,5 / 30,5 GB); Docker Desktop vẫn chạy sau khi xong việc | Quit Docker Desktop, đóng app không cần. Chỉ bật Docker khi dùng |
 | 2026-11-16 | CI: `pip install -r requirements-dev.txt` báo `Invalid requirement: '\x1b]633'` | Lệnh `{ echo ...; ...; } > file` chạy trong terminal VS Code: tính năng shell integration chèn mã ẩn `]633` vào file | Tạo lại file bằng một lệnh đơn (`printf`) hoặc sửa tay; kiểm tra bằng `cat -v` |
 | 2026-11-16 | CI: 3 test hỏng vì `Settings` thiếu `llm_base_url`…, trong khi trên máy qua hết | `tests/conftest.py` rỗng (0 byte); trên máy, test lặng lẽ đọc `.env` thật | Viết lại fixture. Chạy test giống CI: `mv .env ~/.gymrag.env.bak && pytest -q; mv ~/.gymrag.env.bak .env` |
+| 2026-12-06 | CI: ruff `I001` (thứ tự import sai) ở `tests/test_chunk.py`, trong khi trên máy `ruff check .` báo "All checks passed!" | Trên máy ruff đọc kết quả cũ trong `.ruff_cache`; CI không có cache nên kiểm tra lại từ đầu | `ruff check --fix --no-cache .`. Trước khi push nên chạy `ruff check --no-cache .` để giống CI |
 
 ---
 

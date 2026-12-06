@@ -1,8 +1,7 @@
 """Chunking rules from rag-pipeline.md Q2, plus a sanity check on the real corpus."""
 
-from ingest.chunk import chunk_document, split_sentences
-
 from app.config import get_config
+from ingest.chunk import chunk_document, split_sentences
 from ingest.parse import Section
 from ingest.preview import chunk_corpus
 
