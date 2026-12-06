@@ -25,16 +25,16 @@
         <mxCell id="chunk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;3. Chia đoạn&lt;/b&gt;&lt;br&gt;tham số đọc từ config.yaml&lt;br&gt;(chi tiết: Q2)" vertex="1">
           <mxGeometry height="90" width="170" x="660" y="160" as="geometry" />
         </mxCell>
-        <mxCell id="embed" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4a. Embedding (API Gemini)&lt;/b&gt;&lt;br&gt;qua app/embeddings.py&lt;br&gt;chỉ gửi &lt;b&gt;text&lt;/b&gt; của đoạn,&lt;br&gt;không gửi metadata" vertex="1">
+        <mxCell id="embed" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4a. PHA A: Embedding (API Gemini)&lt;/b&gt;&lt;br&gt;qua app/embeddings.py&lt;br&gt;chỉ gửi &lt;b&gt;text&lt;/b&gt; của đoạn,&lt;br&gt;không gửi metadata" vertex="1">
           <mxGeometry height="100" width="180" x="880" y="155" as="geometry" />
         </mxCell>
-        <mxCell id="cache" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Cache embedding&lt;/b&gt;&lt;br&gt;SQLite .cache/embeddings.sqlite&lt;br&gt;dùng chung cho offline và online&lt;br&gt;(khoá: Q4 + ADR)" vertex="1">
+        <mxCell id="cache" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Cache embedding&lt;/b&gt;&lt;br&gt;SQLite .cache/embeddings.sqlite&lt;br&gt;dùng chung cho offline và online&lt;br&gt;khoá = hash(chuỗi gửi API) + model + số chiều (ADR-015)" vertex="1">
           <mxGeometry height="110" width="180" x="880" y="10" as="geometry" />
         </mxCell>
         <mxCell id="payload" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4b. Ghép payload&lt;/b&gt;&lt;br&gt;từ sources.csv: doc_id, title, url, language, published_year, evidence_level&lt;br&gt;từ bước 2: section&lt;br&gt;từ bước 3: chunk_index, text" vertex="1">
           <mxGeometry height="120" width="180" x="880" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="upsert" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;5. Ghi vào collection MỚI&lt;/b&gt;&lt;br&gt;gym_&amp;lt;config_hash&amp;gt;&lt;br&gt;(vector + payload)&lt;br&gt;không đụng bản đang phục vụ" vertex="1">
+        <mxCell id="upsert" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;5. PHA B: Ghi vào collection MỚI&lt;/b&gt;&lt;br&gt;gym_&amp;lt;config_hash&amp;gt;&lt;br&gt;&lt;b&gt;chỉ khi 100% đoạn đã có vector&lt;/b&gt; (Q7)&lt;br&gt;không đụng bản đang phục vụ" vertex="1">
           <mxGeometry height="90" width="190" x="1110" y="160" as="geometry" />
         </mxCell>
         <mxCell id="verify" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;6. Kiểm tra sau khi nạp&lt;/b&gt;&lt;br&gt;số điểm = số đoạn? đúng số chiều? payload có năm?&lt;br&gt;&lt;b&gt;GĐ 2:&lt;/b&gt; vài câu tìm thử (Q8)&lt;br&gt;&lt;b&gt;Từ GĐ 3:&lt;/b&gt; chạy bộ eval" vertex="1">
@@ -146,7 +146,7 @@
         <mxCell id="search" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;3. Tìm top-k&lt;/b&gt;&lt;br&gt;qua alias gym_current&lt;br&gt;cosine, k trong config" vertex="1">
           <mxGeometry height="100" width="170" x="420" y="860" as="geometry" />
         </mxCell>
-        <mxCell id="thr" parent="1" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="Điểm cao nhất&lt;br&gt;≥ ngưỡng? (Q6)" vertex="1">
+        <mxCell id="thr" parent="1" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="Còn đoạn nào&lt;br&gt;≥ ngưỡng? (Q6)&lt;br&gt;&lt;font style=&quot;font-size: 10px;&quot;&gt;ngưỡng chung,&lt;br&gt;config.yaml theo model&lt;/font&gt;" vertex="1">
           <mxGeometry height="100" width="160" x="630" y="860" as="geometry" />
         </mxCell>
         <mxCell id="ctx" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4. Sắp xếp ngữ cảnh, ghép prompt&lt;/b&gt;&lt;br&gt;mỗi đoạn kèm [doc_id, năm, mức bằng chứng]&lt;br&gt;prompts/answer_vN.txt" vertex="1">
