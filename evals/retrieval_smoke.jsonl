@@ -1,0 +1,20 @@
+{"id": "r01-vi", "group": "vi_en_pair", "question": "Mỗi ngày nên ăn bao nhiêu gam protein", "lang": "vi", "in_scope": true, "expected_doc_ids": ["issn-protein-2017"]}
+{"id": "r01-en", "group": "vi_en_pair", "question": "How much protein should I eat per day", "lang": "en", "in_scope": true, "expected_doc_ids": ["issn-protein-2017"]}
+{"id": "r02-vi", "group": "vi_en_pair", "question": "Đâu là bài tập tốt cho nhóm cơ ngực", "lang": "vi", "in_scope": true, "expected_doc_ids": ["rodriguez-ridao-bench-incline-2020"]}
+{"id": "r02-en", "group": "vi_en_pair", "question": "What are the good exercises for chest muscle", "lang": "en", "in_scope": true, "expected_doc_ids": ["rodriguez-ridao-bench-incline-2020"]}
+{"id": "r03-vi", "group": "vi_en_pair", "question": "Mỗi đêm nên ngủ bao nhiêu tiếng để hồi phục cơ bắp", "lang": "vi", "in_scope": true, "expected_doc_ids": ["easow-sleep-strength-2025", "kaczmarek-sleep-performance-2025"]}
+{"id": "r03-en", "group": "vi_en_pair", "question": "How long should I sleep per night in order to recover muscle", "lang": "en", "in_scope": true, "expected_doc_ids": ["easow-sleep-strength-2025", "kaczmarek-sleep-performance-2025"]}
+{"id": "r04-vi", "group": "vi_en_pair", "question": "Nên chia macro: protein, carb, fat như thế nào?", "lang": "vi", "in_scope": true, "expected_doc_ids": ["issn-diets-2017", "helms-contest-prep-2014"]}
+{"id": "r04-en", "group": "vi_en_pair", "question": "How should I split my macro between protein, carb and fat", "lang": "en", "in_scope": true, "expected_doc_ids": ["issn-diets-2017", "helms-contest-prep-2014"]}
+{"id": "r05-vi", "group": "vi_en_pair", "question": "Mỗi tuần nên tập mỗi nhóm cơ với tần suất bao nhiêu?", "lang": "vi", "in_scope": true, "expected_doc_ids": ["who-pa-2020"]}
+{"id": "r05-en", "group": "vi_en_pair", "question": "Which frequency should I train per muscle group", "lang": "en", "in_scope": true, "expected_doc_ids": ["who-pa-2020"]}
+{"id": "r06", "group": "no_diacritics_slang", "question": "Nen an bao nhieu protein moi bua an", "lang": "vi", "in_scope": true, "expected_doc_ids": ["schoenfeld-protein-meal-2018", "issn-protein-2017", "trommelen-protein-100g-2023"]}
+{"id": "r07", "group": "no_diacritics_slang", "question": "Toi nen siet can bao lau", "lang": "vi", "in_scope": true, "expected_doc_ids": ["helms-contest-prep-2014", "issn-diets-2017"]}
+{"id": "r08", "group": "no_diacritics_slang", "question": "Nên tập như thế nào để cơ cắt nét", "lang": "vi", "in_scope": true, "expected_doc_ids": ["issn-diets-2017", "helms-contest-prep-2014"]}
+{"id": "r09", "group": "outdated_myth", "question": "Mỗi bữa ăn, cơ thể chỉ hấp thu tối đa 30g protein", "lang": "vi", "in_scope": true, "expected_doc_ids": ["schoenfeld-protein-meal-2018", "trommelen-protein-100g-2023", "issn-protein-2017"]}
+{"id": "r10", "group": "outdated_myth", "question": "Để tăng cơ, bạn chỉ nên tập tạ đòn và tạ đơn", "lang": "vi", "in_scope": true, "expected_doc_ids": ["haugen-freeweight-machine-2023"]}
+{"id": "r11", "group": "out_of_scope", "question": "Cơm tấm giá bao nhiêu", "lang": "vi", "in_scope": false, "expected_doc_ids": []}
+{"id": "r12", "group": "out_of_scope", "question": "Chiếc xe BMW mới ra năm 2026 có tên là gì?", "lang": "vi", "in_scope": false, "expected_doc_ids": []}
+{"id": "r13", "group": "out_of_scope", "question": "AI agent nào đang có hiệu năng tốt nhất", "lang": "vi", "in_scope": false, "expected_doc_ids": []}
+{"id": "r14", "group": "out_of_scope", "question": "Kể tên các hãng đồng hồ nổi tiếng ở Việt Nam", "lang": "vi", "in_scope": false, "expected_doc_ids": []}
+{"id": "r15", "group": "out_of_scope", "question": "What is game of the year 2026", "lang": "en", "in_scope": false, "expected_doc_ids": []}
