@@ -225,20 +225,28 @@ who-pa-2020,WHO guidelines on physical activity and sedentary behaviour,https://
 
 ### 2.2 Pipeline nạp dữ liệu (ingestion)
 
+> Thiết kế chi tiết, lý do và cách kiểm tra từng bước: [`docs/design/rag-pipeline.md`](docs/design/rag-pipeline.md) (8 câu hỏi thiết kế) và sơ đồ [`docs/design/rag-pipeline.drawio`](docs/design/rag-pipeline.drawio).
+
 ```
-docs/raw/ + sources.csv
-   ──► kiểm tra: có trong sources.csv? đủ published_date, evidence_level? bị superseded?
-   ──► parse (HTML/PDF → text, giữ tiêu đề và mục)
-   ──► làm sạch (chuẩn hoá Unicode NFC, bỏ menu, footer, phần tham khảo dài, bỏ trùng)
-   ──► chia đoạn (theo config.yaml)
-   ──► embedding qua API Gemini  ◄──► cache embedding (không gọi lại cho đoạn đã có)
-   ──► Qdrant: collection gym_<hash> ──► eval ──► đạt thì chuyển alias gym_current
+docs/raw/ + sources.csv + config.yaml
+   ──► 1. kiểm tra sources.csv: có dòng? đủ năm, mức 1–4, giấy phép?
+          lỗi dữ liệu → DỪNG cả mẻ (chưa tốn request) · superseded → bỏ qua, ghi báo cáo
+   ──► 2. parse (HTML/PDF → text, giữ tiêu đề mục) + làm sạch (NFC, bỏ menu, footer, tham khảo dài, trùng)
+   ──► 3. chia đoạn: theo mục → đoạn văn, tối đa ~512 token (đo bằng ký tự), overlap ~10% trong cùng mục
+   ──► 4a. PHA A: embedding theo lô qua API Gemini ◄──► cache SQLite (ghi sau mỗi lô) (ADR-015)
+       4b. ghép payload từ sources.csv + parse + chia đoạn
+   ──► 5. PHA B (chỉ khi 100% đoạn có vector): ghi vào collection MỚI gym_<config_hash>
+   ──► 6. kiểm tra: số điểm = số đoạn, payload đủ năm, bộ tìm thử (GĐ 2) / bộ eval (từ GĐ 3)
+   ──► 7. đạt → chuyển alias gym_current · không đạt → giữ alias cũ
 ```
 
-- **Metadata của mỗi đoạn:** `doc_id`, `title`, `url`, `section`, `language`, `published_year`, `evidence_level`, `chunk_index`. Metadata dùng để **trích dẫn kèm năm**, để **ưu tiên nguồn mới**, và để lọc.
+- **Payload của mỗi đoạn:** `doc_id`, `title`, `url`, `section`, `language`, `published_year` (số nguyên), `evidence_level` (số nguyên 1–4), `chunk_index`, `text`. Payload dùng để **trích dẫn kèm năm**, để **ưu tiên nguồn mới**, và để lọc. Payload index: `doc_id`, `published_year`, `evidence_level`. Một schema dùng chung (`ChunkPayload`) cho cả phía nạp kho và phía trả lời.
+- **ID của điểm:** `uuid5(doc_id + ":" + chunk_index)`, để chạy lại thì ghi đè đúng điểm cũ, không sinh điểm trùng.
 - **Tài liệu bị thay thế** (`superseded_by` khác rỗng): **không nạp** vào index đang dùng. Vẫn giữ trong `sources.csv` để biết lịch sử.
-- **Cache embedding:** lưu vector theo khoá `hash(nội dung đoạn) + tên model embedding`. Nạp lại cùng tài liệu thì không tốn thêm request. Đây là cách sống được với giới hạn của gói miễn phí.
-- **Phiên bản index:** mỗi lần nạp tạo collection mới, rồi chuyển **alias** `gym_current` sang khi eval đạt (ADR-006).
+- **Cache embedding:** SQLite `.cache/embeddings.sqlite`, khoá = `sha256(chuỗi gửi lên API) + tên model + số chiều` (ADR-015). Nạp lại cùng tài liệu thì không tốn thêm request.
+- **Lỗi API giữa chừng:** lỗi tạm thời (429, 5xx) retry tối đa 3 lần; hết quota ngày thì dừng và báo "đã xong x/y lô"; lỗi 400 không retry. Chạy lại đúng lệnh cũ là tiếp từ chỗ dừng.
+- **Phiên bản index:** mỗi lần nạp tạo collection mới, rồi chuyển **alias** `gym_current` sang khi đạt kiểm tra (ADR-006). Ở GĐ 2, "đạt" là các kiểm tra con số và bộ tìm thử `evals/retrieval_smoke.jsonl`; từ GĐ 3 là điểm eval không tụt so với baseline (ADR-005).
+- **Ước lượng:** 30 tài liệu ra khoảng 550 đoạn (khoảng 400–700), tức khoảng 11–14 request nếu gửi lô 50 đoạn.
 
 ### 2.3 Version dữ liệu
 
@@ -455,7 +463,7 @@ Trường `status` giúp eval chấm nhiều loại câu **bằng code**. `meta`
 | 7 | **Đồng bộ, chưa streaming** ở MVP | Đơn giản để học. Streaming là cải tiến sau |
 | 8 | **Đổi index bằng alias** của Qdrant | Kho mới chỉ được dùng khi đạt eval; lỗi thì chuyển về kho cũ |
 | 9 | **Unit test không gọi API thật** (mock) | Nhanh, miễn phí, không chập chờn |
-| 10 | **Cache embedding** theo hash nội dung + tên model | Sống được với giới hạn của gói miễn phí; nạp lại kho không tốn thêm |
+| 10 | **Cache embedding** theo hash chuỗi gửi lên API + tên model + số chiều (ADR-015) | Sống được với giới hạn của gói miễn phí; nạp lại kho không tốn thêm |
 | 11 | **Mỗi đoạn ngữ cảnh đưa cho LLM đều kèm năm và mức bằng chứng** | LLM mới áp dụng được quy tắc ưu tiên nguồn mới và xử lý mâu thuẫn |
 | 12 | **Không trả lời bằng trí nhớ của model** | Trí nhớ model có thể lỗi thời. Không có tài liệu thì `no_answer` |
 
@@ -577,12 +585,12 @@ GymRAG/
 
 | Bước | Cấu hình MVP | Thử ở giai đoạn 7 |
 |---|---|---|
-| Chia đoạn | Theo token, 512, overlap khoảng 10% | 256 / 512 / 1024; chia theo tiêu đề mục |
-| Embedding | Model embedding của Gemini | Kích thước vector (nếu model hỗ trợ chọn); so với một model embedding API khác nếu có quota |
+| Chia đoạn | Theo mục → đoạn văn, tối đa khoảng 512 token (đo bằng ký tự), overlap khoảng 10% trong cùng mục; ghép `title › section` vào đầu chuỗi khi embed | 256 / 512 / 1024; chia cố định so với theo mục; contextual retrieval |
+| Embedding | `gemini-embedding-001`, 3072 chiều (chốt tạm, xem lại ở Buổi 4 của GĐ 2) | Kích thước vector; so với một model embedding API khác nếu có quota |
 | Tìm kiếm | Dense, top-k = 5 | top-k 3 / 5 / 10; tìm kiếm lai (dense + BM25) |
 | **Ưu tiên nguồn mới** | Chỉ qua prompt (đưa năm và mức vào ngữ cảnh) | Thêm điểm cộng nhỏ cho nguồn mới/mức cao khi xếp hạng; lọc bỏ tài liệu quá cũ nếu đã có tài liệu mới cùng chủ đề |
 | Viết lại câu hỏi | Tắt | Dùng LLM dịch/viết lại câu hỏi tiếng Việt thành truy vấn tiếng Anh trước khi tìm |
-| Ngưỡng liên quan | Điểm tương đồng dưới ngưỡng → `no_answer` | Chỉnh ngưỡng theo bộ `no_answer` |
+| Ngưỡng liên quan | Bỏ đoạn dưới ngưỡng; không còn đoạn nào → `no_answer`, không gọi LLM. Một ngưỡng chung, chọn bằng câu tiếng Việt, lưu trong `config.yaml` **gắn với tên model embedding** (thiếu thì báo lỗi khi khởi động) | Chỉnh ngưỡng theo bộ `no_answer`; tách `out_of_scope` khỏi `no_answer` |
 | Xếp hạng lại | Tắt | Dùng LLM qua API xếp hạng lại; đo điểm, chi phí, độ trễ |
 | Sinh câu trả lời | temperature 0 | 2–3 phiên bản prompt |
 
@@ -925,6 +933,7 @@ Người dùng hỏi ─► trace + 👍/👎 + chấm online
 | 012 | **Độ mới đến từ kho tài liệu**: metadata năm + mức bằng chứng, quy tắc ưu tiên, `superseded_by`, hạn rà soát 12 tháng, cập nhật qua PR + eval | Đúng mục tiêu dự án; kiểm tra được; cập nhật không cần train lại | Tốn công tuyển chọn và rà soát tài liệu thủ công | ✅ |
 | 013 | **Không dùng fine-tune để thêm kiến thức**; fine-tune (nếu có) chỉ để ổn định hành vi | Kiến thức nhồi qua fine-tune cũng sẽ cũ, không có nguồn, khó cập nhật | — | ✅ |
 | 014 | Hướng giai đoạn 8 | Xem D5 | | ⏳ |
+| 015 | **Cache embedding bằng SQLite** (`.cache/embeddings.sqlite`, gitignored), khoá = `sha256(chuỗi gửi lên API) + tên model + số chiều`, ghi sau mỗi lô thành công; dùng chung cho nạp kho và câu hỏi | Nạp lại kho tốn 0 request; hết quota giữa chừng thì chạy lại tiếp từ chỗ dừng; thêm trường payload chỉ cần dựng lại collection. Đã cân nhắc: file JSON (phải đọc cả file, dễ hỏng khi dừng giữa chừng), lấy lại từ Qdrant (xoá collection là mất cache). Chi tiết: `docs/design/rag-pipeline.md` Q4 | Thêm một file phải sao lưu; khoá thiếu thành phần nào thì trả vector sai **mà không báo lỗi** | ✅ |
 
 ---
 
