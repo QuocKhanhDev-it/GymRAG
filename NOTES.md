@@ -14,6 +14,7 @@
 - [Buổi 5: Baseline không có RAG](#buổi-5-baseline-không-có-rag)
 - [Buổi 6: Test, ruff và CI](#buổi-6-test-ruff-và-ci)
 - [GĐ2 · Buổi 2: Kho tài liệu và sources.csv](#gđ2--buổi-2-kho-tài-liệu-và-sourcescsv)
+- [GĐ2 · Buổi 3: Parse XML và chia đoạn](#gđ2--buổi-3-parse-xml-và-chia-đoạn)
 - [Ước tính chi phí eval](#ước-tính-chi-phí-eval)
 - [Sự cố đã gặp](#sự-cố-đã-gặp)
 - [Việc còn dở](#việc-còn-dở)
@@ -72,6 +73,10 @@
 | GĐ2·2 | PMC, JATS XML | Kho bài báo mở; XML giữ mục, đoạn, bảng và thẻ giấy phép, PDF thì ra text phẳng | Tải XML từ Europe PMC vào `docs/raw/`; Buổi 3 cắt theo mục |
 | GĐ2·2 | Data contract | Dữ liệu cũng có "hợp đồng" (cột, kiểu, giá trị hợp lệ); kiểm tra trước mọi bước, báo đủ lỗi một lần | `ingest/sources.py`; sai thì dừng trước khi tốn request |
 | GĐ2·2 | `superseded_by` | Tài liệu cũ trỏ tới tài liệu mới thay thế nó; giữ trong CSV, không nạp | Cặp `issn-protein-2007` → `issn-protein-2017` |
+| GĐ2·3 | JATS XML, ElementTree | Chuẩn thẻ XML cho bài báo (`<sec>`, `<p>`, `<xref>`…); thư viện có sẵn của Python để đọc XML thành cây | `ingest/parse.py` đọc mục và đoạn |
+| GĐ2·3 | Chuẩn hoá Unicode (NFC) | Một chữ "ệ" có thể lưu thành 1 hoặc 3 mã; NFC gộp về một dạng | Cùng text → cùng khoá cache, cùng vector |
+| GĐ2·3 | Chunking, overlap | Cắt tài liệu thành đoạn vừa một ý; đoạn sau lặp vài câu cuối của đoạn trước | Theo mục, ≤ 2.000 ký tự, không cắt giữa câu, gối đầu 200 ký tự |
+| GĐ2·3 | Tính tất định | Cùng đầu vào luôn ra cùng đầu ra | Chia lại khác đi là mất cache, id Qdrant đổi |
 | GĐ2·2 | Bộ tìm thử (smoke set) | Câu hỏi kèm tài liệu đúng, để đo khâu tìm kiếm (Hit@5, MRR) | `evals/retrieval_smoke.jsonl`, chạy ở Buổi 5–6 |
 
 ---
@@ -339,6 +344,55 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 
 ---
 
+## GĐ2 · Buổi 3: Parse XML và chia đoạn
+
+**Ngày:** 2026-12-06 · **Nhánh:** `feat/parse-chunk`
+
+**Làm gì:**
+- `ingest/parse.py`: đọc JATS XML thành các mục có đường dẫn (`Mục cha › Mục con`), giữ đoạn văn và danh sách; chuẩn hoá NFC; bỏ bảng, hình, công thức, số trích dẫn, mục hành chính, tóm tắt phụ, đoạn trùng.
+- `ingest/chunk.py`: chia theo mục, tối đa 2.000 ký tự, không cắt giữa câu, gối đầu 200 ký tự trong cùng mục, mục dưới 300 ký tự gộp vào đoạn trước.
+- `ingest/preview.py`: thống kê và in thử các đoạn, **không tốn request**.
+- `config.yaml` có thêm khối `chunking` → `config_hash` đổi (bình thường).
+
+**Kết quả:**
+
+| | Giá trị |
+|---|---|
+| Số đoạn | **598** từ 15 tài liệu (13–74 đoạn mỗi tài liệu) |
+| Độ dài đoạn | trung bình 1.351 ký tự, dài nhất 2.000 |
+| Đoạn dưới 300 ký tự | 11 (mục đầu tài liệu, không có đoạn trước để gộp) |
+| Token cần embed (ước lượng 4 ký tự/token) | khoảng 202 nghìn → khoảng 12 lô 50 đoạn |
+| Test | **45 passed** (31 cũ + 5 parse + 9 chunk) |
+| Request API | **0** |
+
+**Quyết định** (ghi trong `rag-pipeline.md` mục 3.1):
+
+| Quyết định | Lý do |
+|---|---|
+| Bỏ bảng | Tập trung vào kết luận chính viết bằng văn xuôi |
+| Giữ mục Methods | Có thông tin hữu ích; đo bằng bộ tìm thử trước khi bỏ |
+| Tạm giữ 2000 / 200 / 300 ký tự | Thử lại bằng eval ở giai đoạn sau |
+| Câu hỏi mở #4 (PDF), #5 (bảng) | Đã đóng |
+
+**Phát hiện:**
+- Toàn văn bài báo dài gấp khoảng 2 lần ước lượng trong thiết kế (598 đoạn cho 15 tài liệu, so với 550 cho 30) → đã sửa ước lượng Q4.
+- Lần chạy thử đầu còn **email tác giả** (mục "Contributor Information") và dòng **"Published: …"** → thêm vào danh sách bỏ. Lỗi kiểu này chỉ thấy được khi **đọc đoạn bằng mắt**.
+- Danh sách gạch đầu dòng dài phải được tách theo dòng, nếu không thì đoạn sau không có phần gối đầu.
+
+**File đã tạo / sửa:**
+
+| File | Tác dụng |
+|---|---|
+| `ingest/parse.py` | XML → các mục text sạch (đường dẫn mục + đoạn văn) |
+| `ingest/chunk.py` | Các mục → các đoạn theo quy tắc Q2 |
+| `ingest/preview.py` | Xem trước thống kê và nội dung đoạn, không tốn tiền |
+| `tests/test_parse.py` | 5 test: giữ mục đúng thứ tự, bỏ trích dẫn/bảng/công thức/mục hành chính, NFC |
+| `tests/test_chunk.py` | 9 test: giới hạn độ dài, không cắt giữa câu, gối đầu, gộp mục ngắn, tất định, kiểm tra kho thật |
+| `config.yaml`, `app/config.py` | Thêm `chunking` (`max_chars`, `overlap_chars`, `min_chars`) |
+| `docs/design/rag-pipeline.md`, `.drawio` | Ghi quyết định, đóng câu hỏi mở #4 #5, sửa ước lượng Q4, đổi nhãn ô 2 |
+
+---
+
 ## Ước tính chi phí eval
 
 Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất tiền, nhưng **bị giới hạn số request**.
@@ -387,6 +441,8 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 - [ ] GĐ2: chốt mức bằng chứng cho tổng quan tường thuật (Helms 2014, Kaczmarek 2025), ghi vào DESIGN 2.1
 - [ ] GĐ2: tìm phân tích gộp về tần suất tập mỗi nhóm cơ (cho câu `r05`, b01)
 - [ ] GĐ2: kiểm tra Belli 2026 có nói về phòng chấn thương (b08); không thì thay bằng Behm 2023
+- [ ] GĐ7: thử lại kích thước đoạn (1000 / 2000 / 3000 ký tự, overlap 0 / 10% / 20%) và bỏ/giữ Methods, đo bằng bộ tìm thử + eval
+- [ ] GĐ2 Buổi 4: đo tỉ lệ ký tự/token thật (5 đoạn tiếng Anh + 5 đoạn tiếng Việt)
 - [ ] GĐ2 Buổi 0: README, `dependabot.yml`, `.env.example` thêm `QDRANT_URL` (trước Buổi 4)
 - [ ] Xoá nhánh cũ trên GitHub: `docs/rag-pipeline-design`, `docs/fix-diagram-label`, `data/initial-sources`
 
