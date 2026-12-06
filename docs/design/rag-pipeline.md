@@ -1,6 +1,7 @@
 # Thiết kế pipeline RAG (GymRAG, giai đoạn 2)
 
 > Trạng thái: **đã duyệt** (2026-12-06) · Buổi 1 của giai đoạn 2 · tóm tắt đã đưa vào `DESIGN.md` mục 2.2, 4.3, 7.2 và ADR-015
+> Cập nhật 2026-12-06 (Buổi 3): đã đóng câu hỏi mở #4, #5; số đo thật ở Q4; quyết định parse và chia đoạn ở mục 3.1
 
 ## 1. Tổng quan
 
@@ -63,7 +64,7 @@ Sơ đồ: [rag-pipeline.drawio](rag-pipeline.drawio). Sơ đồ gồm phần **
 | Overlap | Khoảng **10%** (1–2 câu cuối), chỉ dùng giữa các đoạn **trong cùng một mục** |
 | Mục quá ngắn | Gộp vào đoạn liền trước, không tạo đoạn vụn |
 | Ngữ cảnh | Ghép `title › section` vào đầu text **khi embed**. Contextual retrieval để ở "Hướng mở rộng" |
-| Tham số | `chunk_size`, `chunk_overlap` nằm trong `config.yaml`, là một phần của `config_hash` |
+| Tham số | `chunking.max_chars` (2000), `overlap_chars` (200), `min_chars` (300) nằm trong `config.yaml`, là một phần của `config_hash`. **Tạm giữ**; kích thước sẽ được thử lại bằng eval (mục 4) |
 
 **Vì sao:**
 
@@ -78,9 +79,9 @@ Sơ đồ: [rag-pipeline.drawio](rag-pipeline.drawio). Sơ đồ gồm phần **
 | Lỗi | Hậu quả | Cách giảm |
 |---|---|---|
 | Quan niệm cũ và lời phản bác nằm ở **hai đoạn văn khác nhau**, bị tách sang hai đoạn | Một đoạn chỉ chứa quan niệm cũ lọt vào top-k một mình | Quy tắc trong prompt (ưu tiên nguồn mới, DESIGN 7.1); bộ câu `outdated_myth` trong eval |
-| PDF parse ra text phẳng, mất tiêu đề mục | Không cắt theo mục được; `section` rỗng | Rơi về cắt theo đoạn văn + độ dài (xem "Câu hỏi còn mở") |
+| PDF parse ra text phẳng, mất tiêu đề mục | Không cắt theo mục được; `section` rỗng | Kho GĐ 2 toàn JATS XML nên chưa gặp (mục 3.1) |
 | Tỉ lệ ký tự/token sai, nhất là với tiếng Việt (nhiều token hơn cho cùng số ký tự) | Đoạn dài hơn dự kiến | Hiệu chỉnh riêng cho tiếng Anh và tiếng Việt; biên an toàn rộng |
-| Bảng (USDA) bị cắt vụn | Số liệu mất tiêu đề cột, vô nghĩa | Chưa xử lý ở GĐ 2 (xem "Câu hỏi còn mở") |
+| Bảng (USDA) bị cắt vụn | Số liệu mất tiêu đề cột, vô nghĩa | GĐ 2 bỏ hẳn bảng (mục 3.1) |
 | Hai đoạn gần trùng nhau do overlap | Chiếm hai chỗ trong top-5 | Chấp nhận ở GĐ 2; theo dõi khi đọc kết quả tìm thử (Q8) |
 
 **Kiểm tra bằng cách nào:**
@@ -170,6 +171,7 @@ Sơ đồ: [rag-pipeline.drawio](rag-pipeline.drawio). Sơ đồ gồm phần **
 **Quyết định:**
 
 - **Ước lượng số đoạn: khoảng 550** (khoảng 400–700). Cách tính: 30 tài liệu × trung bình khoảng 6.000–8.000 từ × 1,3 token/từ ≈ 8.000–10.000 token mỗi tài liệu; mỗi đoạn có khoảng 461 token mới (Q2), nên khoảng 17–22 đoạn mỗi tài liệu. Con số thật đo ở Buổi 3.
+- **Số đo thật (Buổi 3):** 15 tài liệu ra **598 đoạn** (trung bình 1.351 ký tự), khoảng **200 nghìn token**, tức khoảng **12 lô** 50 đoạn. Toàn văn bài báo dài gấp khoảng 2 lần ước lượng: 30 tài liệu sẽ ra khoảng 1.200 đoạn, khoảng 24 lô.
 - **Model embedding:** `gemini-embedding-001`, giữ số chiều mặc định 3072. **Chốt tạm** cho thiết kế; xem lại kỹ ở Buổi 4 (xem "Câu hỏi còn mở").
 - **Gửi theo lô (batch):** một request gửi nhiều đoạn (ví dụ 50 đoạn), không gửi từng đoạn một. Khoảng 550 đoạn chỉ cần khoảng **11–14 request** cho lần nạp đầu. Các lần sau chỉ gửi những đoạn mới hoặc đã sửa. Kích thước lô tối đa và giới hạn của gói miễn phí (request/phút, request/ngày) tra trên trang của Google AI Studio, ghi vào `NOTES.md` ở Buổi 4; code tự chờ giữa các lô cho đúng giới hạn.
 - **Cache:**
@@ -403,12 +405,24 @@ Kiểm tra với API thật thì đã có trong bảng kiểm thử của Quy tr
 | 1 | Tên collection = hash(model, chunk size, overlap, `sources.csv`). Nếu nội dung một file trong `docs/raw/` hoặc code parse/chia đoạn thay đổi mà `sources.csv` và config không đổi, thì tên collection có đổi không? Ghi vào collection trùng tên thì sao? | Buổi 5 |
 | 2 | Hash có nên tính cả phần config không liên quan đến nạp kho (prompt, top-k, ngưỡng) không? | Buổi 5 |
 | 3 | Lần nạp đầu tiên, khi alias chưa tồn tại: `/ask` trả gì? | Buổi 6 |
-| 4 | PDF parse ra text phẳng, không có tiêu đề mục: tách mục bằng cách nào, hay chỉ cắt theo đoạn văn? | Buổi 2–3, khi đã có tài liệu thật |
-| 5 | Bảng (ví dụ USDA FoodData Central): mỗi dòng một đoạn kèm tiêu đề cột, chuyển thành câu, hay không nạp bảng ở GĐ 2? | Buổi 2–3 |
+| 4 | ~~PDF parse ra text phẳng, không có tiêu đề mục: tách mục bằng cách nào?~~ | **Đã đóng (Buổi 3):** kho toàn JATS XML, không có PDF; mở lại khi kho có PDF |
+| 5 | ~~Bảng: mỗi dòng một đoạn, chuyển thành câu, hay không nạp?~~ | **Đã đóng (Buổi 3):** không nạp bảng ở GĐ 2 |
 | 6 | Model embedding mới chốt tạm `gemini-embedding-001`. Có model nào hợp hơn không (khả năng đa ngôn ngữ Việt–Anh, giới hạn gói miễn phí, độ dài đầu vào tối đa, model mới hơn)? So sánh trên vài cặp câu hỏi Việt–Anh thật trước khi viết `app/embeddings.py` | **Buổi 4** |
 | 7 | Tách `out_of_scope` khỏi `no_answer` bằng cách nào: thêm bước LLM phân loại phạm vi (tốn 1 lần gọi), hay so vector câu hỏi với vài câu mô tả phạm vi (không tốn thêm request)? Bộ eval GĐ 3 có 15 câu ngoài phạm vi; khi chấm cần chấp nhận cả hai status cho đến khi chốt | GĐ 3 |
 | 8 | Tên model embedding đặt ở `config.yaml` hay `.env`? Khoá cache, ngưỡng (Q6) và `config_hash` đều phụ thuộc vào tên model, nên đặt ở `config.yaml` thì đổi model sẽ tự đổi hash. Nhưng kế hoạch Buổi 0 lại thêm `EMBED_MODEL` vào `.env.example` | Buổi 0 / Buổi 4 |
 
+### 3.1 Quyết định đã chốt ở Buổi 3 (parse và chia đoạn)
+
+| Quyết định | Lý do |
+|---|---|
+| Nguồn là **JATS XML** từ Europe PMC; parse bằng `xml.etree.ElementTree` theo thẻ `<sec>`, `<title>`, `<p>` | Giữ được mục để cắt theo mục và trích dẫn đến mục |
+| **Bỏ bảng**, hình, công thức, số trích dẫn `[1]` | Tập trung vào kết luận chính viết bằng văn xuôi; bảng bị cắt vụn thì mất tiêu đề cột |
+| **Giữ mục Methods** | Có thông tin hữu ích (liều dùng, đối tượng); đo bằng bộ tìm thử ở Buổi 6 trước khi quyết bỏ |
+| Bỏ mục hành chính (cảm ơn, tài trợ, xung đột lợi ích, tác giả, tài liệu tham khảo) và tóm tắt phụ (highlights, graphical) | Không có kiến thức người dùng hỏi; tóm tắt phụ lặp ý |
+| **Tạm giữ** 2000 / 200 / 300 ký tự | Chưa có eval để so; thử lại ở GĐ 7 (mục 4) |
+
 ## 4. Hướng mở rộng
 
 - **Contextual retrieval:** trước khi embed, gọi LLM viết 1–2 câu đặt đoạn vào ngữ cảnh tài liệu. Tốn 1 lần gọi LLM cho mỗi đoạn, nên chỉ thử khi đã có eval để đo lợi ích (GĐ 7).
+- **Thử lại kích thước đoạn** (quyết định Buổi 3): so vài cấu hình, ví dụ 1000 / 2000 / 3000 ký tự và overlap 0 / 10% / 20%, bằng bộ tìm thử (Hit@5, MRR) và eval (GĐ 3+). Mỗi cấu hình là một collection riêng; vector lấy từ cache nếu text không đổi.
+- **Bỏ mục Methods:** so Hit@5 khi có và khi không có Methods.

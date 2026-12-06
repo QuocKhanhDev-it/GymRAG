@@ -19,7 +19,7 @@
         <mxCell id="check" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;1. Kiểm tra sources.csv&lt;/b&gt;&lt;br&gt;có dòng cho file này? đủ cột bắt buộc?&lt;br&gt;năm hợp lệ, mức 1–4, &lt;b&gt;giấy phép&lt;/b&gt;?&lt;br&gt;superseded_by khác rỗng → bỏ qua&lt;br&gt;&lt;i&gt;(CI cũng chạy kiểm tra này từ GĐ 2)&lt;/i&gt;" vertex="1">
           <mxGeometry height="110" width="190" x="200" y="150" as="geometry" />
         </mxCell>
-        <mxCell id="parse" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;2. Parse &amp;amp; làm sạch&lt;/b&gt;&lt;br&gt;HTML/PDF → text, giữ tên mục (section)&lt;br&gt;chuẩn hoá NFC, bỏ menu, footer, phần tham khảo dài, đoạn trùng" vertex="1">
+        <mxCell id="parse" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;2. Parse &amp;amp; làm sạch&lt;/b&gt;&lt;br&gt;JATS XML → text, giữ tên mục (section)&lt;br&gt;chuẩn hoá NFC, bỏ bảng, trích dẫn, mục hành chính, đoạn trùng" vertex="1">
           <mxGeometry height="110" width="190" x="430" y="150" as="geometry" />
         </mxCell>
         <mxCell id="chunk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;3. Chia đoạn&lt;/b&gt;&lt;br&gt;tham số đọc từ config.yaml&lt;br&gt;(chi tiết: Q2)" vertex="1">
