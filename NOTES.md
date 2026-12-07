@@ -16,6 +16,7 @@
 - [GĐ2 · Buổi 2: Kho tài liệu và sources.csv](#gđ2--buổi-2-kho-tài-liệu-và-sourcescsv)
 - [GĐ2 · Buổi 3: Parse XML và chia đoạn](#gđ2--buổi-3-parse-xml-và-chia-đoạn)
 - [GĐ2 · Buổi 4: Embedding và cache](#gđ2--buổi-4-embedding-và-cache)
+- [GĐ2 · Buổi 5: Qdrant, nạp vector và alias](#gđ2--buổi-5-qdrant-nạp-vector-và-alias)
 - [Ước tính chi phí eval](#ước-tính-chi-phí-eval)
 - [Sự cố đã gặp](#sự-cố-đã-gặp)
 - [Việc còn dở](#việc-còn-dở)
@@ -83,6 +84,11 @@
 | GĐ2·4 | Rate limit (RPM, TPM, RPD) | Giới hạn request/phút, token/phút, request/ngày; vượt thì lỗi 429 | Lô 20 đoạn, giãn nhịp 20.000 token/phút |
 | GĐ2·4 | Làm tiếp sau lỗi (resume) | Ghi cache sau mỗi lô; chạy lại chỉ gửi phần còn thiếu | Pha A của quy trình nạp hai pha (Q7) |
 | GĐ2·2 | Bộ tìm thử (smoke set) | Câu hỏi kèm tài liệu đúng, để đo khâu tìm kiếm (Hit@5, MRR) | `evals/retrieval_smoke.jsonl`, chạy ở Buổi 5–6 |
+| GĐ2·5 | Qdrant, collection, point, payload | CSDL vector: collection như một bảng; mỗi point gồm id + vector + payload (JSON đi kèm) | 598 point, payload 9 trường kiểm tra bằng `ChunkPayload` (strict) |
+| GĐ2·5 | Alias, nạp hai pha | Tên phụ trỏ tới một collection; xây collection mới bên cạnh, kiểm tra xong mới chuyển alias trong 1 request | API chỉ đọc `gym_current`; collection cũ giữ để rollback (Q1) |
+| GĐ2·5 | Tên theo nội dung, id cố định | Tên = hash của những gì đưa vào; id = uuid5(doc_id:chunk_index) | Chạy lại thì dùng lại (0 điểm tải lên); lỗi giữa chừng thì chạy lại làm tiếp, không trùng |
+| GĐ2·5 | Liveness và readiness | `/health`: tiến trình còn sống; `/ready`: đã phục vụ được chưa | Healthcheck dùng `/health`, nên Qdrant chết thì api không bị khởi động lại liên tục |
+| GĐ2·5 | Docker volume, mạng compose | Ổ đĩa do Docker quản lý (còn sau `down`, mất khi `down -v`); trong compose, tên service là tên máy | `qdrant_data`; api gọi `http://qdrant:6333`, WSL gọi `localhost:6333` |
 
 ---
 
@@ -449,6 +455,84 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 
 ---
 
+## GĐ2 · Buổi 5: Qdrant, nạp vector và alias
+
+**Ngày:** 2026-12-07 · **Nhánh:** `feat/qdrant-index` (PR #15, `10ccc33`)
+
+**Làm gì:**
+- `docker-compose.yml`: thêm service `qdrant` (ghim `v1.20.3`, cổng 6333, volume `qdrant_data`); `api` gọi Qdrant qua `http://qdrant:6333`.
+- `app/vector_store.py`: phần dùng chung cho nạp kho và API: `ChunkPayload` (9 trường, strict), `point_id` (uuid5 cố định), alias `gym_current`.
+- `ingest/build_index.py`: **pha B** của quy trình nạp: vector từ cache + payload → collection mới `gym_<hash nội dung>` → kiểm tra → đổi alias. Có `--dry-run`; 0 request embedding.
+- `app/api.py`: thêm `GET /ready` (200 khi có index, 503 khi Qdrant không gọi được hoặc thiếu alias); `/health` giữ nguyên.
+- `.env.example` thêm `QDRANT_URL` (phần còn lại của Buổi 0).
+
+**Quy trình:**
+```text
+598 đoạn ──► "title › section + text" ──► tra cache ──thiếu──► DỪNG (chưa đụng Qdrant, Q7)
+                                              │ đủ 598/598
+                                              ▼
+payload 9 trường + id uuid5 (Q3) ──► tên gym_<hash nội dung> = gym_c24c397b
+                                              │
+                         đã có và đủ điểm? ──có──► dùng lại (0 điểm tải lên)
+                                              │ chưa
+                                              ▼
+              tạo collection (cosine, 3072) + 3 payload index ──► upsert lô 64
+                                              │
+              kiểm tra: 598 điểm? 3072 chiều? 3 payload mẫu? ──lỗi──► DỪNG, alias giữ nguyên
+                                              │ đạt
+                                              ▼
+              alias gym_current ──► gym_c24c397b (1 request, Q1) · collection cũ giữ để rollback
+
+GET /ready ──► alias trỏ đi đâu? ──► 200 {"index": "gym_c24c397b"} | 503 (Qdrant chết / thiếu alias)
+GET /health ──► 200 (không hỏi Qdrant)
+```
+
+**Kết quả:**
+
+| | Giá trị |
+|---|---|
+| Collection | **`gym_c24c397b`**: 598 điểm, 3072 chiều, cosine, trạng thái green, 3 payload index (`doc_id`, `published_year`, `evidence_level`) |
+| Request embedding | **0** (mọi vector lấy từ cache) |
+| Chạy lại | `already complete: 0 points uploaded`, alias giữ nguyên ✅ |
+| `/ready` | 200 khi Qdrant chạy; 503 `Qdrant is not reachable` khi `docker compose stop qdrant`; `/health` luôn 200 ✅ |
+| Volume | Tắt rồi bật Qdrant: collection và alias vẫn còn ✅ |
+| Image `gymrag-api:dev` | 378 MB trên đĩa (qdrant-client kéo theo numpy, grpcio) |
+| Test | **71 passed** (57 cũ + 14 mới, Qdrant chạy trong RAM `:memory:`) |
+
+**Quyết định** (ghi trong `rag-pipeline.md` mục 3.3):
+
+| Quyết định | Lý do |
+|---|---|
+| Tên collection = `gym_` + hash **nội dung đưa vào** (model, số chiều, từng point: id, hash chuỗi embed, payload) (đóng câu hỏi mở #1) | Đoạn văn hay năm trong `sources.csv` đổi thì ra tên mới, không ghi đè collection đang phục vụ. Cách hash config + `sources.csv` (bản thiết kế gốc) bỏ sót thay đổi trong `docs/raw/` và code chia đoạn |
+| Hash không tính prompt, LLM, top-k, ngưỡng (đóng câu hỏi mở #2) | Những thứ đó không đổi nội dung kho, nên không cần build lại |
+| Kiểm tra bằng số trước khi đổi alias: số điểm, số chiều, 3 payload mẫu | Q1. Kiểm tra chất lượng tìm kiếm bằng smoke set để sang Buổi 6 |
+| `/ready` tách khỏi `/health`; healthcheck compose vẫn dùng `/health` | Qdrant chết thì api không bị khởi động lại liên tục |
+| Ghim `qdrant/qdrant:v1.20.3` và `qdrant-client==1.20.0` | Mọi máy và CI chạy cùng phiên bản |
+
+**Rút ra:**
+- **Alias tách "tên API đọc" khỏi "collection thật":** xây bên cạnh, kiểm tra xong mới chuyển, nên không bao giờ phục vụ dữ liệu dở; muốn quay lại thì trỏ alias về collection cũ.
+- **Đặt tên theo đầu ra, không theo đầu vào:** hash những gì thật sự nằm trong collection thì không bỏ sót thay đổi nào, và chạy lại được miễn phí.
+- **Id cố định + upsert** biến "chạy lại sau lỗi" thành "làm tiếp", không sinh điểm trùng.
+- **Sống chưa chắc đã sẵn sàng:** `/health` và `/ready` trả lời hai câu hỏi khác nhau, dùng cho hai việc khác nhau.
+
+**File đã tạo / sửa:**
+
+| File | Tác dụng |
+|---|---|
+| `app/vector_store.py` | Phần dùng chung: `ChunkPayload` (9 trường, strict), `point_id` (uuid5 cố định), `ALIAS = gym_current`, `get_qdrant()`, `current_collection()` |
+| `ingest/build_index.py` | Pha B: cache + payload → collection `gym_<hash>` → kiểm tra → đổi alias. `--dry-run` để xem kế hoạch; chạy lại thì dùng lại; khoá để mỗi lúc chỉ một tiến trình nạp |
+| `app/api.py` | Thêm `GET /ready` (200/503); `/health` giữ nguyên |
+| `app/config.py` | Thêm `qdrant_url`, mặc định `http://localhost:6333` |
+| `docker-compose.yml` | Thêm service `qdrant` (v1.20.3, cổng 6333, volume `qdrant_data`); `api` gọi `http://qdrant:6333` |
+| `.env.example` | Thêm `QDRANT_URL` |
+| `requirements.txt` | Thêm `qdrant-client==1.20.0` |
+| `pyproject.toml` | Bỏ qua cảnh báo payload index khi Qdrant chạy trong RAM (chỉ ảnh hưởng test) |
+| `tests/test_vector_store.py` | 8 test: id cố định, payload sai bị từ chối, `/ready` trả 503 khi Qdrant chết hoặc thiếu alias, `/health` vẫn 200 |
+| `tests/test_build_index.py` | 6 test: tạo collection và alias, chạy lại thì dùng lại, nội dung đổi thì ra tên mới và giữ collection cũ, thiếu vector thì dừng trước khi đụng Qdrant, `/ready` 200 sau khi build |
+| `docs/design/rag-pipeline.md` | Đóng câu hỏi mở #1 #2; mục 3.3 |
+
+---
+
 ## Ước tính chi phí eval
 
 Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất tiền, nhưng **bị giới hạn số request**.
@@ -501,7 +585,10 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 - [ ] GĐ7: thử lại kích thước đoạn (1000 / 2000 / 3000 ký tự, overlap 0 / 10% / 20%), bỏ/giữ Methods, có/không tiền tố `title › section`, đo bằng bộ tìm thử + eval
 - [ ] Đo tỉ lệ ký tự/token: tiếng Anh chưa có số (báo cáo lần chạy thật bị mất); tiếng Việt đo trên câu hỏi ở GĐ2 Buổi 6
 - [ ] Sao lưu `.cache/embeddings.sqlite` sau mỗi lần nạp thêm tài liệu
-- [ ] GĐ2 Buổi 0: README, `dependabot.yml`, `.env.example` thêm `QDRANT_URL` (**trước Buổi 5**; không thêm `EMBED_MODEL`)
+- [x] `.env.example` thêm `QDRANT_URL` (gộp vào GĐ2 Buổi 5)
+- [ ] GĐ2 Buổi 0 còn lại: README, `dependabot.yml` (không thêm `EMBED_MODEL`)
+- [ ] GĐ2 Buổi 6: kiểm tra chất lượng tìm kiếm bằng `evals/retrieval_smoke.jsonl` (Buổi 5 mới kiểm tra bằng số)
+- [ ] Dọn collection cũ trong Qdrant khi đã nhiều, giữ 1–2 bản gần nhất để rollback
 - [ ] Xoá nhánh cũ trên GitHub: `docs/rag-pipeline-design`, `docs/fix-diagram-label`, `data/initial-sources`
 
 ---
