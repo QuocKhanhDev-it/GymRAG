@@ -404,7 +404,7 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 
 **Làm gì:**
 - `app/embeddings.py`: `Embedder` gửi text theo lô, giãn nhịp theo giới hạn TPM, kiểm tra từng vector, ghi vào cache SQLite **sau mỗi lô**; `EmbeddingCache` đọc/ghi `.cache/embeddings.sqlite`.
-- `ingest/embed.py`: **pha A** của quy trình nạp: embed toàn bộ đoạn vào cache (chưa có Qdrant); `--dry-run` in kế hoạch mà không tốn request.
+- `ingest/embed.py`: **pha A** của quy trình nạp: ghép `title › section` vào đầu mỗi đoạn (`embed_text`), rồi embed toàn bộ vào cache (chưa có Qdrant); `--dry-run` in kế hoạch mà không tốn request.
 - `config.yaml` có thêm khối `embedding` → `config_hash` đổi (bình thường).
 
 **Quota thật** (AI Studio, 2026-12-07, Gemini Embedding 1): **100 RPM, 30.000 TPM**.
@@ -429,6 +429,7 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 | Giữ `gemini-embedding-001`, 3072 chiều (đóng câu hỏi mở #6) | Chênh lệch Việt–Anh nhỏ nhất (0,01–0,03) |
 | Tên model trong `config.yaml` (đóng câu hỏi mở #8) | Đổi model thì hash, khoá cache, ngưỡng đổi theo cùng một chỗ |
 | Lô **20** đoạn thay vì 50, giãn nhịp **20.000** token/phút | TPM tính theo cửa sổ trượt 60 giây: hai lô 50 đoạn liền nhau (khoảng 40 nghìn token) sẽ vượt 30 nghìn |
+| Giữ tiền tố `title › section` khi embed (chốt sau buổi học) | Sơ đồ ô 4a ghi "không gửi metadata", ngược với Q2 và code → đã sửa sơ đồ; đo lại ở GĐ7 |
 
 **Rút ra:**
 - **Lập kế hoạch trước khi tiêu:** dry-run cho biết số request, token, thời gian mà không tốn gì. Đây là thói quen cho mọi bước tốn tiền.
@@ -440,7 +441,7 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 | File | Tác dụng |
 |---|---|
 | `app/embeddings.py` | Gọi API embedding theo lô, giãn nhịp, kiểm tra vector; cache SQLite (ghi sau mỗi lô) |
-| `ingest/embed.py` | Pha A: embed mọi đoạn vào cache; `--dry-run` để xem kế hoạch; chạy lại để làm tiếp |
+| `ingest/embed.py` | Pha A: ghép `title › section` vào đầu mỗi đoạn (`embed_text`), embed mọi đoạn vào cache; `--dry-run` để xem kế hoạch; chạy lại để làm tiếp |
 | `tests/test_embeddings.py` | 12 test với API giả: đúng thứ tự, chia lô, không gửi trùng, chạy lại 0 request, khoá có model và số chiều, vector hỏng không được cache, dừng giữa chừng rồi làm tiếp |
 | `config.yaml`, `app/config.py` | Thêm khối `embedding` (model, số chiều, kích thước lô, token/phút, timeout, retry) |
 | `.gitignore` | Thêm `.cache/` (cache không vào Git) |
@@ -497,7 +498,7 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 - [ ] GĐ2: chốt mức bằng chứng cho tổng quan tường thuật (Helms 2014, Kaczmarek 2025), ghi vào DESIGN 2.1
 - [ ] GĐ2: tìm phân tích gộp về tần suất tập mỗi nhóm cơ (cho câu `r05`, b01)
 - [ ] GĐ2: kiểm tra Belli 2026 có nói về phòng chấn thương (b08); không thì thay bằng Behm 2023
-- [ ] GĐ7: thử lại kích thước đoạn (1000 / 2000 / 3000 ký tự, overlap 0 / 10% / 20%) và bỏ/giữ Methods, đo bằng bộ tìm thử + eval
+- [ ] GĐ7: thử lại kích thước đoạn (1000 / 2000 / 3000 ký tự, overlap 0 / 10% / 20%), bỏ/giữ Methods, có/không tiền tố `title › section`, đo bằng bộ tìm thử + eval
 - [ ] Đo tỉ lệ ký tự/token: tiếng Anh chưa có số (báo cáo lần chạy thật bị mất); tiếng Việt đo trên câu hỏi ở GĐ2 Buổi 6
 - [ ] Sao lưu `.cache/embeddings.sqlite` sau mỗi lần nạp thêm tài liệu
 - [ ] GĐ2 Buổi 0: README, `dependabot.yml`, `.env.example` thêm `QDRANT_URL` (**trước Buổi 5**; không thêm `EMBED_MODEL`)
