@@ -2,6 +2,7 @@
 
 > Trạng thái: **đã duyệt** (2026-12-06) · Buổi 1 của giai đoạn 2 · tóm tắt đã đưa vào `DESIGN.md` mục 2.2, 4.3, 7.2 và ADR-015
 > Cập nhật 2026-12-06 (Buổi 3): đã đóng câu hỏi mở #4, #5; số đo thật ở Q4; quyết định parse và chia đoạn ở mục 3.1
+> Cập nhật 2026-12-07 (Buổi 4): đã đóng câu hỏi mở #6, #8; lô 20 đoạn theo giới hạn TPM (Q4); quyết định ở mục 3.2
 
 ## 1. Tổng quan
 
@@ -93,7 +94,7 @@ Sơ đồ: [rag-pipeline.drawio](rag-pipeline.drawio). Sơ đồ gồm phần **
   - mỗi đoạn có `section` khi tài liệu có mục;
   - chạy hai lần trên cùng đầu vào ra cùng kết quả.
 - **Thống kê sau khi chia** (in trong báo cáo nạp kho): số đoạn mỗi tài liệu; độ dài nhỏ nhất, trung vị, lớn nhất; số đoạn quá ngắn phải bằng 0.
-- **Hiệu chỉnh một lần:** đo token thật cho khoảng 5 đoạn tiếng Anh và 5 đoạn tiếng Việt; ghi tỉ lệ ký tự/token vào `NOTES.md`.
+- **Hiệu chỉnh một lần:** đo token thật cho khoảng 5 đoạn tiếng Anh và 5 đoạn tiếng Việt; ghi tỉ lệ ký tự/token vào `NOTES.md`. *(Buổi 4: chưa có số đo; kho toàn tiếng Anh nên tỉ lệ tiếng Việt đo trên câu hỏi ở Buổi 6. Biên an toàn vẫn rộng: đoạn ≤ 2.000 ký tự, khoảng 500 token, so với giới hạn đầu vào khoảng 2.048 token.)*
 - **Đọc mẫu:** tìm các đoạn có "however", "tuy nhiên", "in contrast" và xem vế đối lập có nằm cùng đoạn không.
 
 ### Q3. Mỗi đoạn lưu những trường gì, để trích dẫn kèm năm và ưu tiên nguồn mới?
@@ -173,7 +174,7 @@ Sơ đồ: [rag-pipeline.drawio](rag-pipeline.drawio). Sơ đồ gồm phần **
 - **Ước lượng số đoạn: khoảng 550** (khoảng 400–700). Cách tính: 30 tài liệu × trung bình khoảng 6.000–8.000 từ × 1,3 token/từ ≈ 8.000–10.000 token mỗi tài liệu; mỗi đoạn có khoảng 461 token mới (Q2), nên khoảng 17–22 đoạn mỗi tài liệu. Con số thật đo ở Buổi 3.
 - **Số đo thật (Buổi 3):** 15 tài liệu ra **598 đoạn** (trung bình 1.351 ký tự), khoảng **200 nghìn token**, tức khoảng **12 lô** 50 đoạn. Toàn văn bài báo dài gấp khoảng 2 lần ước lượng: 30 tài liệu sẽ ra khoảng 1.200 đoạn, khoảng 24 lô.
 - **Model embedding:** `gemini-embedding-001`, giữ số chiều mặc định 3072. **Chốt tạm** cho thiết kế; xem lại kỹ ở Buổi 4 (xem "Câu hỏi còn mở").
-- **Gửi theo lô (batch):** một request gửi nhiều đoạn (ví dụ 50 đoạn), không gửi từng đoạn một. Khoảng 550 đoạn chỉ cần khoảng **11–14 request** cho lần nạp đầu. Các lần sau chỉ gửi những đoạn mới hoặc đã sửa. Kích thước lô tối đa và giới hạn của gói miễn phí (request/phút, request/ngày) tra trên trang của Google AI Studio, ghi vào `NOTES.md` ở Buổi 4; code tự chờ giữa các lô cho đúng giới hạn.
+- **Gửi theo lô (batch):** một request gửi nhiều đoạn (thực tế dùng **20 đoạn**, xem mục 3.2), không gửi từng đoạn một. Khoảng 550 đoạn chỉ cần khoảng **11–14 request** cho lần nạp đầu. Các lần sau chỉ gửi những đoạn mới hoặc đã sửa. Kích thước lô tối đa và giới hạn của gói miễn phí (request/phút, request/ngày) tra trên trang của Google AI Studio, ghi vào `NOTES.md` ở Buổi 4; code tự chờ giữa các lô cho đúng giới hạn.
 - **Cache:**
   - SQLite, một file `.cache/embeddings.sqlite` (gitignored), dùng chung cho phía nạp kho và phía trả lời (embedding câu hỏi của bộ eval cũng được cache).
   - **Khoá = sha256(chuỗi gửi lên API) + tên model + số chiều.** "Chuỗi gửi lên API" là chuỗi đã ghép `title › section` (Q2), không phải text thô của đoạn.
@@ -407,9 +408,9 @@ Kiểm tra với API thật thì đã có trong bảng kiểm thử của Quy tr
 | 3 | Lần nạp đầu tiên, khi alias chưa tồn tại: `/ask` trả gì? | Buổi 6 |
 | 4 | ~~PDF parse ra text phẳng, không có tiêu đề mục: tách mục bằng cách nào?~~ | **Đã đóng (Buổi 3):** kho toàn JATS XML, không có PDF; mở lại khi kho có PDF |
 | 5 | ~~Bảng: mỗi dòng một đoạn, chuyển thành câu, hay không nạp?~~ | **Đã đóng (Buổi 3):** không nạp bảng ở GĐ 2 |
-| 6 | Model embedding mới chốt tạm `gemini-embedding-001`. Có model nào hợp hơn không (khả năng đa ngôn ngữ Việt–Anh, giới hạn gói miễn phí, độ dài đầu vào tối đa, model mới hơn)? So sánh trên vài cặp câu hỏi Việt–Anh thật trước khi viết `app/embeddings.py` | **Buổi 4** |
+| 6 | ~~Model embedding: có model nào hợp hơn `gemini-embedding-001` không?~~ | **Đã đóng (Buổi 4):** giữ `gemini-embedding-001`, 3072 chiều. Bài thực hành: câu tiếng Việt chỉ kém câu tiếng Anh 0,01–0,03, so với 0,10–0,13 của `gemini-embedding-2` |
 | 7 | Tách `out_of_scope` khỏi `no_answer` bằng cách nào: thêm bước LLM phân loại phạm vi (tốn 1 lần gọi), hay so vector câu hỏi với vài câu mô tả phạm vi (không tốn thêm request)? Bộ eval GĐ 3 có 15 câu ngoài phạm vi; khi chấm cần chấp nhận cả hai status cho đến khi chốt | GĐ 3 |
-| 8 | Tên model embedding đặt ở `config.yaml` hay `.env`? Khoá cache, ngưỡng (Q6) và `config_hash` đều phụ thuộc vào tên model, nên đặt ở `config.yaml` thì đổi model sẽ tự đổi hash. Nhưng kế hoạch Buổi 0 lại thêm `EMBED_MODEL` vào `.env.example` | Buổi 0 / Buổi 4 |
+| 8 | ~~Tên model embedding đặt ở `config.yaml` hay `.env`?~~ | **Đã đóng (Buổi 4):** `config.yaml`, khối `embedding`. Không thêm `EMBED_MODEL` vào `.env.example` |
 
 ### 3.1 Quyết định đã chốt ở Buổi 3 (parse và chia đoạn)
 
@@ -420,6 +421,16 @@ Kiểm tra với API thật thì đã có trong bảng kiểm thử của Quy tr
 | **Giữ mục Methods** | Có thông tin hữu ích (liều dùng, đối tượng); đo bằng bộ tìm thử ở Buổi 6 trước khi quyết bỏ |
 | Bỏ mục hành chính (cảm ơn, tài trợ, xung đột lợi ích, tác giả, tài liệu tham khảo) và tóm tắt phụ (highlights, graphical) | Không có kiến thức người dùng hỏi; tóm tắt phụ lặp ý |
 | **Tạm giữ** 2000 / 200 / 300 ký tự | Chưa có eval để so; thử lại ở GĐ 7 (mục 4) |
+
+### 3.2 Quyết định đã chốt ở Buổi 4 (embedding và cache)
+
+| Quyết định | Lý do |
+|---|---|
+| `gemini-embedding-001`, 3072 chiều; tên model và số chiều trong `config.yaml` | Chênh lệch Việt–Anh nhỏ nhất; đổi model thì `config_hash`, khoá cache và ngưỡng cùng đổi theo một chỗ |
+| Quota gói miễn phí (AI Studio, 2026-12-07): **100 RPM, 30.000 TPM** | Giới hạn chặt nhất với kho này là TPM |
+| **Lô 20 đoạn** (khoảng 7.500 token), giãn nhịp **20.000 token/phút** | TPM tính theo cửa sổ trượt 60 giây: cần `tokens_per_minute + một lô ≤ 30.000`. Lô 50 đoạn (khoảng 19.000 token) sẽ làm hai lô liền nhau vượt 30.000 |
+| Cache SQLite `.cache/embeddings.sqlite`, khoá (sha256, model, số chiều), ghi sau mỗi lô trong một transaction | ADR-015; dừng giữa chừng thì chạy lại làm tiếp, 0 request cho phần đã xong |
+| Kiểm tra vector trước khi cache (số chiều, NaN/inf, toàn số 0, đủ số vector) | Q7: không bao giờ cache vector hỏng |
 
 ## 4. Hướng mở rộng
 

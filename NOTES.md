@@ -15,6 +15,7 @@
 - [Buổi 6: Test, ruff và CI](#buổi-6-test-ruff-và-ci)
 - [GĐ2 · Buổi 2: Kho tài liệu và sources.csv](#gđ2--buổi-2-kho-tài-liệu-và-sourcescsv)
 - [GĐ2 · Buổi 3: Parse XML và chia đoạn](#gđ2--buổi-3-parse-xml-và-chia-đoạn)
+- [GĐ2 · Buổi 4: Embedding và cache](#gđ2--buổi-4-embedding-và-cache)
 - [Ước tính chi phí eval](#ước-tính-chi-phí-eval)
 - [Sự cố đã gặp](#sự-cố-đã-gặp)
 - [Việc còn dở](#việc-còn-dở)
@@ -77,6 +78,10 @@
 | GĐ2·3 | Chuẩn hoá Unicode (NFC) | Một chữ "ệ" có thể lưu thành 1 hoặc 3 mã; NFC gộp về một dạng | Cùng text → cùng khoá cache, cùng vector |
 | GĐ2·3 | Chunking, overlap | Cắt tài liệu thành đoạn vừa một ý; đoạn sau lặp vài câu cuối của đoạn trước | Theo mục, ≤ 2.000 ký tự, không cắt giữa câu, gối đầu 200 ký tự |
 | GĐ2·3 | Tính tất định | Cùng đầu vào luôn ra cùng đầu ra | Chia lại khác đi là mất cache, id Qdrant đổi |
+| GĐ2·4 | Embedding, model embedding | Biến text thành vector; text gần nghĩa thì vector gần nhau | `gemini-embedding-001`, 3072 chiều, gọi qua `client.embeddings.create` |
+| GĐ2·4 | SQLite, cache | Cơ sở dữ liệu nằm trong một file, có sẵn trong Python; text đã embed thì không trả tiền lần hai | `.cache/embeddings.sqlite`, khoá (sha256, model, số chiều) |
+| GĐ2·4 | Rate limit (RPM, TPM, RPD) | Giới hạn request/phút, token/phút, request/ngày; vượt thì lỗi 429 | Lô 20 đoạn, giãn nhịp 20.000 token/phút |
+| GĐ2·4 | Làm tiếp sau lỗi (resume) | Ghi cache sau mỗi lô; chạy lại chỉ gửi phần còn thiếu | Pha A của quy trình nạp hai pha (Q7) |
 | GĐ2·2 | Bộ tìm thử (smoke set) | Câu hỏi kèm tài liệu đúng, để đo khâu tìm kiếm (Hit@5, MRR) | `evals/retrieval_smoke.jsonl`, chạy ở Buổi 5–6 |
 
 ---
@@ -393,6 +398,56 @@ Câu hỏi: *"Người mới tập gym nên tập mấy buổi một tuần? Tr�
 
 ---
 
+## GĐ2 · Buổi 4: Embedding và cache
+
+**Ngày:** 2026-12-07 · **Nhánh:** `feat/embeddings`
+
+**Làm gì:**
+- `app/embeddings.py`: `Embedder` gửi text theo lô, giãn nhịp theo giới hạn TPM, kiểm tra từng vector, ghi vào cache SQLite **sau mỗi lô**; `EmbeddingCache` đọc/ghi `.cache/embeddings.sqlite`.
+- `ingest/embed.py`: **pha A** của quy trình nạp: embed toàn bộ đoạn vào cache (chưa có Qdrant); `--dry-run` in kế hoạch mà không tốn request.
+- `config.yaml` có thêm khối `embedding` → `config_hash` đổi (bình thường).
+
+**Quota thật** (AI Studio, 2026-12-07, Gemini Embedding 1): **100 RPM, 30.000 TPM**.
+
+**Kết quả:**
+
+| | Giá trị |
+|---|---|
+| Đoạn đã embed | **598 / 598**, một model (`gemini-embedding-001`, 3072 chiều) |
+| Request thật | **30 lô** × 20 đoạn (lô cuối 18), đọc từ dấu thời gian trong cache |
+| Thời gian | khoảng **12 phút** (07:01–07:13); mỗi lô cách nhau 16–33 giây, không có khoảng nghỉ dài |
+| Token gửi đi (ước lượng 4 ký tự/token) | khoảng 225 nghìn |
+| Tỉ lệ ký tự/token | **chưa đo** (báo cáo của lần chạy thật bị mất) |
+| Chạy lại | `already cached: 598 · to embed: 0` → **0 request** ✅ |
+| File cache | 7,4 MB; sao lưu ở `~/gymrag-backup/embeddings-2026-12-07.sqlite` |
+| Test | **57 passed** (45 cũ + 12 mới, API giả) |
+
+**Quyết định** (ghi trong `rag-pipeline.md` mục 3.2):
+
+| Quyết định | Lý do |
+|---|---|
+| Giữ `gemini-embedding-001`, 3072 chiều (đóng câu hỏi mở #6) | Chênh lệch Việt–Anh nhỏ nhất (0,01–0,03) |
+| Tên model trong `config.yaml` (đóng câu hỏi mở #8) | Đổi model thì hash, khoá cache, ngưỡng đổi theo cùng một chỗ |
+| Lô **20** đoạn thay vì 50, giãn nhịp **20.000** token/phút | TPM tính theo cửa sổ trượt 60 giây: hai lô 50 đoạn liền nhau (khoảng 40 nghìn token) sẽ vượt 30 nghìn |
+
+**Rút ra:**
+- **Lập kế hoạch trước khi tiêu:** dry-run cho biết số request, token, thời gian mà không tốn gì. Đây là thói quen cho mọi bước tốn tiền.
+- Giới hạn chặt nhất không phải số request mà là **token/phút**. Giới hạn theo cửa sổ trượt phải tính cả trường hợp xấu nhất (hai lô sát nhau), không chỉ trung bình.
+- Cache biến "chạy lại" từ việc tốn quota thành việc **miễn phí**: từ Buổi 5, đổi code nạp Qdrant bao nhiêu lần cũng không tốn request embedding nào.
+
+**File đã tạo / sửa:**
+
+| File | Tác dụng |
+|---|---|
+| `app/embeddings.py` | Gọi API embedding theo lô, giãn nhịp, kiểm tra vector; cache SQLite (ghi sau mỗi lô) |
+| `ingest/embed.py` | Pha A: embed mọi đoạn vào cache; `--dry-run` để xem kế hoạch; chạy lại để làm tiếp |
+| `tests/test_embeddings.py` | 12 test với API giả: đúng thứ tự, chia lô, không gửi trùng, chạy lại 0 request, khoá có model và số chiều, vector hỏng không được cache, dừng giữa chừng rồi làm tiếp |
+| `config.yaml`, `app/config.py` | Thêm khối `embedding` (model, số chiều, kích thước lô, token/phút, timeout, retry) |
+| `.gitignore` | Thêm `.cache/` (cache không vào Git) |
+| `docs/design/rag-pipeline.md` | Mục 3.2; đóng câu hỏi mở #6 #8; cập nhật kích thước lô ở Q4 |
+
+---
+
 ## Ước tính chi phí eval
 
 Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất tiền, nhưng **bị giới hạn số request**.
@@ -443,8 +498,9 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 - [ ] GĐ2: tìm phân tích gộp về tần suất tập mỗi nhóm cơ (cho câu `r05`, b01)
 - [ ] GĐ2: kiểm tra Belli 2026 có nói về phòng chấn thương (b08); không thì thay bằng Behm 2023
 - [ ] GĐ7: thử lại kích thước đoạn (1000 / 2000 / 3000 ký tự, overlap 0 / 10% / 20%) và bỏ/giữ Methods, đo bằng bộ tìm thử + eval
-- [ ] GĐ2 Buổi 4: đo tỉ lệ ký tự/token thật (5 đoạn tiếng Anh + 5 đoạn tiếng Việt)
-- [ ] GĐ2 Buổi 0: README, `dependabot.yml`, `.env.example` thêm `QDRANT_URL` (trước Buổi 4)
+- [ ] Đo tỉ lệ ký tự/token: tiếng Anh chưa có số (báo cáo lần chạy thật bị mất); tiếng Việt đo trên câu hỏi ở GĐ2 Buổi 6
+- [ ] Sao lưu `.cache/embeddings.sqlite` sau mỗi lần nạp thêm tài liệu
+- [ ] GĐ2 Buổi 0: README, `dependabot.yml`, `.env.example` thêm `QDRANT_URL` (**trước Buổi 5**; không thêm `EMBED_MODEL`)
 - [ ] Xoá nhánh cũ trên GitHub: `docs/rag-pipeline-design`, `docs/fix-diagram-label`, `data/initial-sources`
 
 ---
