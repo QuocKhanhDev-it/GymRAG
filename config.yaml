@@ -13,3 +13,12 @@ chunking:               # rag-pipeline.md Q2; part of config_hash
   max_chars: 2000       # ~512 tokens; calibrate chars/token in session 4
   overlap_chars: 200    # ~10%, only inside one section
   min_chars: 300        # shorter sections are merged into the previous chunk
+
+
+embedding:              # rag-pipeline.md Q4; part of config_hash and of the cache key
+  model: gemini-embedding-001
+  dimensions: 3072      # model default
+  batch_size: 20        # texts per request (~7.5k tokens)
+  tokens_per_minute: 20000  # limit 30k TPM, minus one batch of margin
+  timeout_s: 60
+  max_retries: 3
