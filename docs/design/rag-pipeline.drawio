@@ -4,14 +4,14 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="h_off" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;" value="OFFLINE: nạp kho (ingest/build_index.py), chạy khi có tài liệu mới" vertex="1">
+        <mxCell id="h_off" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=15;fontStyle=1;" value="OFFLINE: nạp kho (pha A: ingest.embed → pha B: ingest.build_index)" vertex="1">
           <mxGeometry height="30" width="700" as="geometry" />
         </mxCell>
         <mxCell id="s_off" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontStyle=2;" value="GĐ 2: chạy tay. GĐ 8: ingest.yml tự chạy khi có PR loại data:" vertex="1">
           <mxGeometry height="24" width="700" y="30" as="geometry" />
         </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=1;whiteSpace=wrap;fillColor=none;align=left;verticalAlign=top;strokeColor=#9E9E9E;spacing=8;" value="&lt;b&gt;Chú thích&lt;/b&gt;&lt;br&gt;Viền cam = thêm hoặc sửa so với bản v1 của bạn&lt;br&gt;Viền xanh = sửa thêm sau khi đối chiếu DESIGN.md + 2 PDF&lt;br&gt;Viền đỏ nét đứt = nhánh lỗi / dừng&lt;br&gt;Viền xám nét đứt = tắt ở MVP hoặc giai đoạn sau&lt;br&gt;Mũi tên nét đứt = đọc cấu hình / đọc dữ liệu" vertex="1">
-          <mxGeometry height="120" width="400" x="1330" as="geometry" />
+        <mxCell id="legend" parent="1" style="text;html=1;whiteSpace=wrap;fillColor=none;align=left;verticalAlign=top;strokeColor=#9E9E9E;spacing=8;" value="&lt;b&gt;Chú thích&lt;/b&gt;&lt;br&gt;Nền xanh lá = &lt;b&gt;pha A&lt;/b&gt; (ingest.embed): gọi API, tốn quota&lt;br&gt;Nền xanh dương = &lt;b&gt;pha B&lt;/b&gt; (ingest.build_index): 0 request&lt;br&gt;Bước 1–3 chạy ở cả hai pha (pha B chia đoạn lại để ghép payload)&lt;br&gt;Viền cam = thêm hoặc sửa so với bản v1 của bạn&lt;br&gt;Viền xanh = sửa thêm sau khi đối chiếu DESIGN.md + 2 PDF&lt;br&gt;Viền đỏ nét đứt = nhánh lỗi / dừng&lt;br&gt;Viền xám nét đứt = tắt ở MVP hoặc giai đoạn sau&lt;br&gt;Mũi tên nét đứt = đọc cấu hình / đọc dữ liệu" vertex="1">
+          <mxGeometry height="175" width="400" x="1330" as="geometry" />
         </mxCell>
         <mxCell id="src" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=14;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Bản gốc (Git)&lt;/b&gt;&lt;br&gt;docs/sources.csv&lt;br&gt;docs/raw/&lt;br&gt;config.yaml" vertex="1">
           <mxGeometry height="90" width="150" y="160" as="geometry" />
@@ -25,25 +25,25 @@
         <mxCell id="chunk" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="&lt;b&gt;3. Chia đoạn&lt;/b&gt;&lt;br&gt;tham số đọc từ config.yaml&lt;br&gt;(chi tiết: Q2)" vertex="1">
           <mxGeometry height="90" width="170" x="660" y="160" as="geometry" />
         </mxCell>
-        <mxCell id="embed" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4a. PHA A: Embedding (API Gemini)&lt;/b&gt;&lt;br&gt;qua app/embeddings.py&lt;br&gt;gửi: &lt;b&gt;title › section&lt;/b&gt; + &lt;b&gt;text&lt;/b&gt; của đoạn&lt;br&gt;không gửi: doc_id, url, năm, mức" vertex="1">
-          <mxGeometry height="100" width="180" x="880" y="155" as="geometry" />
+        <mxCell id="embed" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;fillColor=#E8F5E9;" value="&lt;b&gt;4a. PHA A: tạo vector&lt;/b&gt;&lt;br&gt;mỗi đoạn → 1 vector 3072 số (Gemini)&lt;br&gt;chuỗi gửi đi:&lt;br&gt;&quot;&lt;b&gt;tên bài › tên mục&lt;/b&gt;&quot; + nội dung đoạn&lt;br&gt;có sẵn trong cache → bỏ qua" vertex="1">
+          <mxGeometry height="120" width="180" x="880" y="155" as="geometry" />
         </mxCell>
-        <mxCell id="cache" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;Cache embedding&lt;/b&gt;&lt;br&gt;SQLite .cache/embeddings.sqlite&lt;br&gt;dùng chung cho offline và online&lt;br&gt;khoá = hash(chuỗi gửi API) + model + số chiều (ADR-015)" vertex="1">
+        <mxCell id="cache" parent="1" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;strokeColor=#FF8000;strokeWidth=2;fillColor=#E8F5E9;" value="&lt;b&gt;Cache vector&lt;/b&gt; (SQLite)&lt;br&gt;.cache/embeddings.sqlite&lt;br&gt;mỗi chuỗi chỉ trả tiền &lt;b&gt;1 lần&lt;/b&gt;&lt;br&gt;pha B và câu hỏi online đọc lại từ đây" vertex="1">
           <mxGeometry height="110" width="180" x="880" y="10" as="geometry" />
         </mxCell>
-        <mxCell id="payload" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;4b. Ghép payload&lt;/b&gt;&lt;br&gt;từ sources.csv: doc_id, title, url, language, published_year, evidence_level&lt;br&gt;từ bước 2: section&lt;br&gt;từ bước 3: chunk_index, text" vertex="1">
-          <mxGeometry height="120" width="180" x="880" y="300" as="geometry" />
+        <mxCell id="payload" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;fillColor=#E3F2FD;" value="&lt;b&gt;4b. PHA B: ghép payload&lt;/b&gt;&lt;br&gt;&lt;i&gt;thông tin đi kèm vector, không embed&lt;/i&gt;&lt;br&gt;• từ sources.csv: doc_id, title, url, năm, mức, ngôn ngữ&lt;br&gt;• từ bước 2–3: section, chunk_index, text&lt;br&gt;→ để trích dẫn và lọc" vertex="1">
+          <mxGeometry height="140" width="180" x="880" y="300" as="geometry" />
         </mxCell>
-        <mxCell id="upsert" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;5. PHA B: Ghi vào collection MỚI&lt;/b&gt;&lt;br&gt;gym_&amp;lt;config_hash&amp;gt;&lt;br&gt;&lt;b&gt;chỉ khi 100% đoạn đã có vector&lt;/b&gt; (Q7)&lt;br&gt;không đụng bản đang phục vụ" vertex="1">
-          <mxGeometry height="90" width="190" x="1110" y="160" as="geometry" />
+        <mxCell id="upsert" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;fillColor=#E3F2FD;" value="&lt;b&gt;5. PHA B: ghi vào collection MỚI&lt;/b&gt;&lt;br&gt;tên gym_&amp;lt;hash nội dung&amp;gt;&lt;br&gt;&lt;b&gt;chỉ khi cache đủ 100% vector&lt;/b&gt; (Q7)&lt;br&gt;không đụng bản đang phục vụ" vertex="1">
+          <mxGeometry height="110" width="190" x="1110" y="160" as="geometry" />
         </mxCell>
-        <mxCell id="verify" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;" value="&lt;b&gt;6. Kiểm tra sau khi nạp&lt;/b&gt;&lt;br&gt;số điểm = số đoạn? đúng số chiều? payload có năm?&lt;br&gt;&lt;b&gt;GĐ 2:&lt;/b&gt; vài câu tìm thử (Q8)&lt;br&gt;&lt;b&gt;Từ GĐ 3:&lt;/b&gt; chạy bộ eval" vertex="1">
+        <mxCell id="verify" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#1E88E5;strokeWidth=2;fillColor=#E3F2FD;" value="&lt;b&gt;6. Kiểm tra sau khi nạp&lt;/b&gt;&lt;br&gt;số điểm = số đoạn? đúng số chiều? payload có năm?&lt;br&gt;&lt;b&gt;GĐ 2:&lt;/b&gt; vài câu tìm thử (Q8)&lt;br&gt;&lt;b&gt;Từ GĐ 3:&lt;/b&gt; chạy bộ eval" vertex="1">
           <mxGeometry height="110" width="190" x="1110" y="290" as="geometry" />
         </mxCell>
-        <mxCell id="ok" parent="1" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="Đạt?" vertex="1">
+        <mxCell id="ok" parent="1" style="rhombus;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;fillColor=#E3F2FD;" value="Đạt?" vertex="1">
           <mxGeometry height="90" width="150" x="1130" y="440" as="geometry" />
         </mxCell>
-        <mxCell id="alias" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;" value="&lt;b&gt;7. Chuyển alias&lt;/b&gt;&lt;br&gt;gym_current → collection mới&lt;br&gt;giữ bản cũ để quay lại (rollback)" vertex="1">
+        <mxCell id="alias" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#FF8000;strokeWidth=2;fillColor=#E3F2FD;" value="&lt;b&gt;7. Chuyển alias&lt;/b&gt;&lt;br&gt;gym_current → collection mới&lt;br&gt;giữ bản cũ để quay lại (rollback)" vertex="1">
           <mxGeometry height="80" width="190" x="1350" y="445" as="geometry" />
         </mxCell>
         <mxCell id="fail1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;strokeColor=#E53935;dashed=1;" value="Thiếu / sai → &lt;b&gt;DỪNG&lt;/b&gt;, báo lỗi&lt;br&gt;(chưa tốn request embedding nào)" vertex="1">
@@ -74,7 +74,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e7" edge="1" parent="1" source="embed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=classic;" target="cache" value="tra trước; trúng → 0 request">
+        <mxCell id="e7" edge="1" parent="1" source="embed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=classic;" target="cache" value="tra cache trước, lưu vào sau">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="e8" edge="1" parent="1" source="embed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" target="upsert" value="vector">
