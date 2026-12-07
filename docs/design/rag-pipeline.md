@@ -20,8 +20,8 @@ Sơ đồ: [rag-pipeline.drawio](rag-pipeline.drawio). Sơ đồ gồm phần **
 2. **Parse và làm sạch:** chỉ làm với tài liệu đã hợp lệ.
 3. **Chia đoạn (chunking):** tách tài liệu thành các đoạn. Kích thước đoạn và có overlap hay không: xem Q2.
 4. **Embedding và ghép payload**, chạy song song cho từng đoạn:
-   - **4a. Embedding:** chỉ gửi **text** của đoạn lên API embedding để nhận vector. Trước khi gọi API thì tra cache; đoạn đã có trong cache thì không gọi lại (xem Q4).
-   - **4b. Ghép payload:** metadata **không** đi qua model embedding. Nó được lưu thành **payload** nằm cạnh vector trong cùng một điểm (point) của Qdrant. Metadata lấy từ 3 nguồn: `sources.csv` (`doc_id`, `title`, `url`, `language`, `published_year`, `evidence_level`), bước parse (`section`) và bước chia đoạn (`chunk_index`, `text`). Chi tiết các trường: xem Q3.
+   - **4a. Embedding:** gửi **text** của đoạn, có ghép `title › section` ở đầu (Q2), lên API embedding để nhận vector. Trước khi gọi API thì tra cache; đoạn đã có trong cache thì không gọi lại (xem Q4).
+   - **4b. Ghép payload:** metadata dùng để trích dẫn và ưu tiên nguồn (`doc_id`, `url`, năm, mức bằng chứng) **không** đi qua model embedding. Nó được lưu thành **payload** nằm cạnh vector trong cùng một điểm (point) của Qdrant. Metadata lấy từ 3 nguồn: `sources.csv` (`doc_id`, `title`, `url`, `language`, `published_year`, `evidence_level`), bước parse (`section`) và bước chia đoạn (`chunk_index`, `text`). Chi tiết các trường: xem Q3.
 5. **Ghi vào collection mới** `gym_<config_hash>`, không ghi đè lên collection đang phục vụ. Kiểm tra collection mới; **đạt** thì chuyển alias `gym_current` sang collection mới, không đạt thì giữ alias cũ. API chỉ đọc qua alias.
    - **Ở GĐ 2** (chưa có bộ eval): "đạt" nghĩa là các kiểm tra con số ở mục "Kiểm tra bằng cách nào" đều qua, và các câu tìm thử tìm đúng đoạn (Q8).
    - **Từ GĐ 3:** "đạt" nghĩa là điểm eval **không tụt quá mức cho phép so với baseline** (ADR-005), chứ không đòi phải "tốt hơn". Lý do: lần nạp đầu tiên chưa có gì để so; thêm một tài liệu đúng cũng có thể không làm điểm tăng.
@@ -431,9 +431,11 @@ Kiểm tra với API thật thì đã có trong bảng kiểm thử của Quy tr
 | **Lô 20 đoạn** (khoảng 7.500 token), giãn nhịp **20.000 token/phút** | TPM tính theo cửa sổ trượt 60 giây: cần `tokens_per_minute + một lô ≤ 30.000`. Lô 50 đoạn (khoảng 19.000 token) sẽ làm hai lô liền nhau vượt 30.000 |
 | Cache SQLite `.cache/embeddings.sqlite`, khoá (sha256, model, số chiều), ghi sau mỗi lô trong một transaction | ADR-015; dừng giữa chừng thì chạy lại làm tiếp, 0 request cho phần đã xong |
 | Kiểm tra vector trước khi cache (số chiều, NaN/inf, toàn số 0, đủ số vector) | Q7: không bao giờ cache vector hỏng |
+| **Giữ tiền tố `title › section`** khi embed (`ingest/embed.py`, hàm `embed_text`); chuỗi đã ghép là khoá cache. Chốt 2026-12-07, sau khi phát hiện sơ đồ ô 4a ghi ngược với Q2 | Tên bài và tên mục là chữ có nghĩa, giúp đoạn nói rõ chủ đề mà không tốn thêm request. Chưa có số đo → thử lại ở GĐ 7 (mục 4) |
 
 ## 4. Hướng mở rộng
 
 - **Contextual retrieval:** trước khi embed, gọi LLM viết 1–2 câu đặt đoạn vào ngữ cảnh tài liệu. Tốn 1 lần gọi LLM cho mỗi đoạn, nên chỉ thử khi đã có eval để đo lợi ích (GĐ 7).
 - **Thử lại kích thước đoạn** (quyết định Buổi 3): so vài cấu hình, ví dụ 1000 / 2000 / 3000 ký tự và overlap 0 / 10% / 20%, bằng bộ tìm thử (Hit@5, MRR) và eval (GĐ 3+). Mỗi cấu hình là một collection riêng; vector lấy từ cache nếu text không đổi.
 - **Bỏ mục Methods:** so Hit@5 khi có và khi không có Methods.
+- **Có / không tiền tố `title › section`** khi embed: so Hit@5, MRR. Phiên bản không tiền tố tốn khoảng 30 request (598 đoạn); vector có tiền tố vẫn nằm trong cache.
