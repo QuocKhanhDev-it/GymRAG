@@ -29,10 +29,20 @@ class ChunkingConfig(BaseModel):
     min_chars: int = 300
 
 
+class EmbeddingConfig(BaseModel):
+    model: str = "gemini-embedding-001"
+    dimensions: int = 3072
+    batch_size: int = 50
+    tokens_per_minute: int = 25000
+    timeout_s: float = 60.0
+    max_retries: int = 3
+
+
 class AppConfig(BaseModel):
     llm: LLMConfig = LLMConfig()
     prompt: PromptConfig = PromptConfig()
     chunking: ChunkingConfig = ChunkingConfig()
+    embedding: EmbeddingConfig = EmbeddingConfig()
 
 
 class Settings(BaseSettings):
