@@ -11,3 +11,8 @@ ignore = ["E501"]  # line length is left to the formatter
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+filterwarnings = [
+    # in-memory Qdrant (tests only) ignores payload indexes; the real server uses them
+    "ignore:Payload indexes have no effect",
+]

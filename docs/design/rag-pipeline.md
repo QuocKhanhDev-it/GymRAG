@@ -3,6 +3,7 @@
 > Trạng thái: **đã duyệt** (2026-12-06) · Buổi 1 của giai đoạn 2 · tóm tắt đã đưa vào `DESIGN.md` mục 2.2, 4.3, 7.2 và ADR-015
 > Cập nhật 2026-12-06 (Buổi 3): đã đóng câu hỏi mở #4, #5; số đo thật ở Q4; quyết định parse và chia đoạn ở mục 3.1
 > Cập nhật 2026-12-07 (Buổi 4): đã đóng câu hỏi mở #6, #8; lô 20 đoạn theo giới hạn TPM (Q4); quyết định ở mục 3.2
+> Cập nhật 2026-12-07 (Buổi 5): đã đóng câu hỏi mở #1, #2; Qdrant + alias; quyết định ở mục 3.3
 
 ## 1. Tổng quan
 
@@ -403,8 +404,8 @@ Kiểm tra với API thật thì đã có trong bảng kiểm thử của Quy tr
 
 | # | Câu hỏi | Chốt khi |
 |---|---|---|
-| 1 | Tên collection = hash(model, chunk size, overlap, `sources.csv`). Nếu nội dung một file trong `docs/raw/` hoặc code parse/chia đoạn thay đổi mà `sources.csv` và config không đổi, thì tên collection có đổi không? Ghi vào collection trùng tên thì sao? | Buổi 5 |
-| 2 | Hash có nên tính cả phần config không liên quan đến nạp kho (prompt, top-k, ngưỡng) không? | Buổi 5 |
+| 1 | ~~Đổi `docs/raw/` hoặc code chia đoạn mà `sources.csv` và config không đổi thì tên collection có đổi không?~~ | **Đã đóng (Buổi 5):** tên = hash **nội dung đưa vào** (model, số chiều, từng point: id, hash chuỗi embed, payload). Đoạn đổi thì ra tên mới, không bao giờ ghi đè collection đang phục vụ |
+| 2 | ~~Hash có tính config không liên quan đến nạp kho không?~~ | **Đã đóng (Buổi 5):** không. Đổi prompt, top-k hay ngưỡng không build lại kho |
 | 3 | Lần nạp đầu tiên, khi alias chưa tồn tại: `/ask` trả gì? | Buổi 6 |
 | 4 | ~~PDF parse ra text phẳng, không có tiêu đề mục: tách mục bằng cách nào?~~ | **Đã đóng (Buổi 3):** kho toàn JATS XML, không có PDF; mở lại khi kho có PDF |
 | 5 | ~~Bảng: mỗi dòng một đoạn, chuyển thành câu, hay không nạp?~~ | **Đã đóng (Buổi 3):** không nạp bảng ở GĐ 2 |
@@ -432,6 +433,15 @@ Kiểm tra với API thật thì đã có trong bảng kiểm thử của Quy tr
 | Cache SQLite `.cache/embeddings.sqlite`, khoá (sha256, model, số chiều), ghi sau mỗi lô trong một transaction | ADR-015; dừng giữa chừng thì chạy lại làm tiếp, 0 request cho phần đã xong |
 | Kiểm tra vector trước khi cache (số chiều, NaN/inf, toàn số 0, đủ số vector) | Q7: không bao giờ cache vector hỏng |
 | **Giữ tiền tố `title › section`** khi embed (`ingest/embed.py`, hàm `embed_text`); chuỗi đã ghép là khoá cache. Chốt 2026-12-07, sau khi phát hiện sơ đồ ô 4a ghi ngược với Q2 | Tên bài và tên mục là chữ có nghĩa, giúp đoạn nói rõ chủ đề mà không tốn thêm request. Chưa có số đo → thử lại ở GĐ 7 (mục 4) |
+
+### 3.3 Quyết định đã chốt ở Buổi 5 (Qdrant và alias)
+
+| Quyết định | Lý do |
+|---|---|
+| `qdrant/qdrant:v1.20.3` trong compose, volume `qdrant_data`; client `qdrant-client==1.20.0` | Ghim phiên bản; dữ liệu còn sau `docker compose down` |
+| Tên `gym_` + 8 hex hash nội dung; chạy lại thì dùng lại, tải 0 điểm | Câu hỏi mở #1, #2 |
+| Kiểm tra trước khi đổi alias: số điểm, số chiều, 3 payload mẫu; đổi alias trong 1 request; giữ collection cũ | Q1. Kiểm tra chất lượng tìm kiếm bằng smoke set để sang Buổi 6 |
+| `GET /ready` (200/503) tách khỏi `/health`; healthcheck compose vẫn dùng `/health` | Qdrant chết thì API không bị khởi động lại liên tục |
 
 ## 4. Hướng mở rộng
 

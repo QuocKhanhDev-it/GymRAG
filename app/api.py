@@ -1,4 +1,4 @@
-"""HTTP API: /health and /ask (no RAG yet)."""
+"""HTTP API: /health (alive), /ready (index reachable) and /ask (no RAG yet)."""
 
 import json
 import logging
@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from app.config import config_hash, get_config, load_prompt
 from app.llm import LLMClient, LLMError
+from app.vector_store import ALIAS, current_collection, get_qdrant
 
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 log = logging.getLogger("gymrag.api")
@@ -79,6 +80,19 @@ def get_llm() -> LLMClient:
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready() -> dict:
+    """Can we serve RAG answers? /health only says the process is alive."""
+    try:
+        name = current_collection(get_qdrant())
+    except Exception as e:  # unreachable, timeout, wrong URL...
+        log.error(json.dumps({"event": "qdrant_unreachable", "error": str(e)}))
+        raise HTTPException(503, "Qdrant is not reachable") from e
+    if name is None:
+        raise HTTPException(503, f"Alias {ALIAS} is missing: run python -m ingest.build_index")
+    return {"status": "ready", "index": name}
 
 
 @app.post("/ask", response_model=AskResponse)
