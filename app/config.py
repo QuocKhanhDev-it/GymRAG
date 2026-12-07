@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     llm_model: str
     price_in_per_m: float = 0.0
     price_out_per_m: float = 0.0
+    qdrant_url: str = "http://localhost:6333"  # compose overrides it inside the api container
 
 
 @lru_cache  # read the file once, reuse afterwards
