@@ -590,6 +590,11 @@ Tính theo giá gói trả phí ở trên. Gói miễn phí thì không mất ti
 - [ ] GĐ2 Buổi 6: kiểm tra chất lượng tìm kiếm bằng `evals/retrieval_smoke.jsonl` (Buổi 5 mới kiểm tra bằng số)
 - [ ] Dọn collection cũ trong Qdrant khi đã nhiều, giữ 1–2 bản gần nhất để rollback
 - [ ] Xoá nhánh cũ trên GitHub: `docs/rag-pipeline-design`, `docs/fix-diagram-label`, `data/initial-sources`
+- [ ] **Sau khi xong GĐ2, trước GĐ3** (ghi ngày 2026-12-08): thiết kế kiến trúc tổng quan cho cả hệ thống, không chỉ RAG
+  - `docs/design/system-architecture.md` + `.drawio`, 4 góc nhìn: bối cảnh · triển khai (container trên VM, cổng, volume, bí mật) · CI/CD và các job · dữ liệu và sao lưu. Phải xong trước mốc xin VM
+  - Chốt: deploy kiểu kéo (Lộ trình GĐ5) hay đẩy qua SSH (DESIGN 11.3, mâu thuẫn với DESIGN 9 "không mở cổng"); job production (`ingest.yml`, nightly eval) chạy ở đâu; compose production không mở cổng Qdrant 6333; nơi đặt cache, 👍/👎, bản sao lưu; khi nào làm staging; uptime check và cảnh báo từ GĐ5
+  - Sửa mâu thuẫn tài liệu: tên collection `gym_<config_hash>` trong DESIGN 2.2/2.3 và `rag-pipeline.md` Q1 (đúng là hash nội dung, quyết định Buổi 5); DESIGN mục 6 thiếu file mới; DESIGN đầu file trỏ Lộ trình bản 1; PDF quy trình 10 bước (bước 2, 3, 5); Bản đồ LLMOps đánh ✓ bước 2 khi chưa có rubric; bản drawio cũ trên Desktop
+  - Thêm mục "Yêu cầu phi chức năng": realtime/batch, cloud/edge, ngân sách RAM/CPU/đĩa cho VM, QPS và quota LLM (tra AI Studio), chính sách log (lưu câu hỏi, xoay vòng log Docker), bảo mật và quyền riêng tư
 
 ---
 
